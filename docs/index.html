@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loocas: a looped Transformer for global weather forecasts</title>
+<meta name="description" content="Two Transformer blocks, applied four times. Ensemble weather forecasts to 14 days with 9.9 million parameters.">
+<style>
+:root{color-scheme:light;--page:#f7f8fa;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e3e5e8;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--soft:#e8f1fc;--mid:#efefef;--good:37,125,224;--bad:236,70,71}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--soft:#16283d;--mid:#383838;--good:51,140,237;--bad:235,98,99}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:56px 20px 80px}
+h1{font-size:clamp(40px,8vw,64px);line-height:1;margin:0 0 16px;letter-spacing:-.03em}
+h2{font-size:26px;margin:64px 0 10px;letter-spacing:-.01em}
+h3{font-size:16px;margin:0 0 2px}
+p{max-width:68ch;margin:0 0 14px}
+.lead{font-size:20px;line-height:1.5}
+.muted{color:var(--ink2);font-size:14px}
+a{color:var(--s1)}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 0}
+nav a{padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);text-decoration:none}
+nav a:first-child{background:var(--s1);border-color:var(--s1);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:36px 0 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}
+.tiles .card{margin:0}
+.big{font-size:30px;font-weight:650;line-height:1.2}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.two .card{margin:0}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--ink2);font:12px system-ui,sans-serif}
+svg .strong{fill:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin:8px 0}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+select{font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th,td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+#card td.c{padding:0;height:22px;min-width:34px;border:1px solid var(--surface);text-align:center;font-size:11px}
+details{margin-top:10px;font-size:14px}
+pre{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;line-height:1.45;padding:7px 10px;border-radius:7px;opacity:0;z-index:9;white-space:pre}
+</style>
+</head>
+<body>
+<main>
+<h1>Loocas</h1>
+<p class="lead">Global weather forecasts from a Transformer with two blocks, applied four times. One small network of 9.9 million parameters gives single forecasts and ensembles for 14 days.</p>
+<p id="headline"></p>
+<nav>
+<a href="https://github.com/OWNER/loocas">Code and weights</a>
+<a href="#try">Try it</a>
+<a href="#results">Results</a>
+<a href="#limits">Limits</a>
+</nav>
+<div class="tiles">
+<div class="card"><div class="big">9.9M</div>parameters<div class="muted">40 MB per checkpoint</div></div>
+<div class="card"><div class="big">2 × 4</div>blocks × passes<div class="muted">the same weights every time</div></div>
+<div class="card"><div class="big">17</div>network calls<div class="muted">for one 14-day forecast</div></div>
+<div class="card"><div class="big">~170</div>GPU-hours<div class="muted">to train the ensemble, A100</div></div>
+</div>
+
+<h2>The idea: loop, don't stack</h2>
+<p>Most weather models stack many different layers. Loocas keeps two blocks and runs them again and again. Small adapters tell the blocks which pass they are in, so each pass can do a different job without a new set of weights.</p>
+<div class="card scroll">
+<svg viewBox="0 0 900 236" style="min-width:680px" role="img" aria-label="One forecast step: input, prelude, a loop of block A, block B, stencil and noise that runs four times, coda, output">
+<defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--ink2)"/></marker></defs>
+<g id="design"></g>
+</svg>
+</div>
+<div class="two">
+<div class="card"><h3>Noise inside the loop</h3><p>Random fields that are smooth on the sphere enter at every pass, through one shared module. Its strength depends on the pass, the step length and the state of the atmosphere. Different noise gives different ensemble members.</p></div>
+<div class="card"><h3>First one forecast, then many</h3><p>The network first learns to make a good single forecast. The ensemble is then trained from it with a loss that rewards both accuracy and a realistic spread.</p></div>
+</div>
+
+<h2 id="results">Results for 2020</h2>
+<p>732 forecasts, started at 00 and 12 UTC, with ERA5 as truth on the WeatherBench grid. The other models' scores are the official WeatherBench files. All choices were made on 2019.</p>
+<p><label>Variable <select id="variable"></select></label></p>
+<div class="card"><h3>Ensemble forecasts: error compared with IFS-ENS</h3><p class="muted">CRPS difference in percent by forecast day. Below zero is better than IFS-ENS. NeuralGCM-ENS has scores for 18 of the 23 variables.</p><div class="legend" id="crps-legend"></div><div class="scroll"><svg id="crps" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="crps-table"></div></details></div>
+<div class="card"><h3>Loocas and IFS-ENS, variable by variable</h3><p class="muted">CRPS difference in percent. Blue: Loocas is better. Red: IFS-ENS is better.</p><div class="scroll"><table id="card"></table></div></div>
+<div class="two">
+<div class="card"><h3>Is the spread realistic?</h3><p class="muted">Ensemble spread divided by error. 1 is ideal.</p><div class="legend" id="spread-legend"></div><svg id="spread" viewBox="0 0 430 270"></svg></div>
+<div class="card"><h3>Number of parameters</h3><p class="muted">Millions, all networks of an ensemble system together.</p><svg id="size" viewBox="0 0 430 270"></svg></div>
+</div>
+<div class="card"><h3>Single forecasts: error compared with IFS-HRES</h3><p class="muted">RMSE difference in percent. Official IFS-HRES scores end at day 10.</p><div class="legend" id="rmse-legend"></div><div class="scroll"><svg id="rmse" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="rmse-table"></div></details>
+<p class="muted">Models trained for low RMSE, ours included, become smoother with lead time. This lowers their RMSE compared with a physical model such as IFS-HRES. The mean of the IFS ensemble is the fairer comparison at long lead times.</p></div>
+
+<h2 id="try">Try it</h2>
+<pre>git clone https://github.com/OWNER/loocas &amp;&amp; cd loocas
+uv sync
+uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors \
+    --members 50 --start 2020-01-01T00 --out forecast.nc</pre>
+<p>The command downloads the starting states by itself; no account is needed. You can also give the link to a coding agent and ask for a forecast, an evaluation or a training run. The repository has a skill that explains each step.</p>
+
+<h2 id="limits">Limits</h2>
+<p>The grid of 1.4° cannot resolve fronts, tropical cyclone cores or local extremes, and there is no precipitation. Loocas was trained on ERA5 and tested from ERA5 states. It is research software and not meant for safety decisions.</p>
+<p class="muted">Code: Apache 2.0. Weights: CC BY-NC-SA 4.0. ERA5: Copernicus Climate Change Service / ECMWF, CC BY 4.0. Loocas builds on Stormer, Huginn, Stochastic Decomposition Layers and other work, listed in the repository. Parameter numbers of other models are from their papers.</p>
+</main>
+<div id="tip"></div>
+<script src="results.js"></script>
+<script>
+const $ = id => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
+const COLORS = ["--s1", "--s2", "--s3", "--s4", "--s5"];
+const mean = v => { v = v.filter(x => x !== null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const percent = x => x === null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1) + "%";
+const el = (parent, tag, attributes = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attributes) e.setAttribute(k, attributes[k]); if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
+const tip = (event, text) => { const t = $("tip"); if (!text) { t.style.opacity = 0; return; } t.textContent = text; t.style.opacity = 1; t.style.left = Math.max(4, Math.min(event.clientX + 14, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = Math.max(4, event.clientY - t.offsetHeight - 10) + "px"; };
+
+/* Difference to the baseline in percent: one value per day, for one variable or as the mean of all (index -1). */
+function difference(part, model, baseline, variable) {
+  return RESULTS.days.map((_, d) => {
+    const a = RESULTS[part][model][d], b = RESULTS[part][baseline][d];
+    const all = a.map((x, i) => x === null || b[i] === null ? null : 100 * (x / b[i] - 1));
+    return variable < 0 ? mean(all) : all[variable];
+  });
+}
+
+/* Line chart. lines: [{name, color, values}], reference: {value, label}. */
+function lineChart(id, lines, reference, format) {
+  const svg = $(id), [, , W, H] = svg.getAttribute("viewBox").split(" ").map(Number), L = 52, R = 14, T = 12, B = 34;
+  svg.replaceChildren();
+  const values = lines.flatMap(l => l.values).filter(v => v !== null).concat(reference.value);
+  let low = Math.min(...values), high = Math.max(...values);
+  const raw = (high - low || 1) / 5, power = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(k => k * power).find(s => s >= raw);
+  low = Math.floor(low / step) * step; high = Math.ceil(high / step) * step;
+  const X = d => L + (W - L - R) * (d - 1) / 13, Y = v => T + (H - T - B) * (high - v) / (high - low);
+  for (let k = 0; k <= Math.round((high - low) / step); k++) {       // horizontal grid lines
+    const v = low + k * step;
+    el(svg, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--line)"});
+    el(svg, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, +v.toFixed(6));
+  }
+  for (const d of RESULTS.days) if (W > 600 || d % 2) el(svg, "text", {x: X(d), y: H - 14, "text-anchor": "middle"}, d);
+  el(svg, "text", {x: (L + W - R) / 2, y: H, "text-anchor": "middle"}, "Forecast day");
+  el(svg, "line", {x1: L, x2: W - R, y1: Y(reference.value), y2: Y(reference.value), stroke: "var(--ink2)", "stroke-width": 1.5, "stroke-dasharray": "6 4"});
+  for (const l of [...lines].reverse()) {                            // our line is drawn last, on top
+    const points = l.values.map((v, i) => v === null ? null : [X(i + 1), Y(v)]);
+    let path = "", pen = "M";
+    for (const p of points) { if (p) { path += pen + p[0].toFixed(1) + " " + p[1].toFixed(1); pen = "L"; } else pen = "M"; }
+    el(svg, "path", {d: path, fill: "none", stroke: l.color, "stroke-width": l.name === "Loocas" ? 3 : 2, "stroke-linejoin": "round", "stroke-linecap": "round"});
+    const end = points.filter(Boolean).pop();
+    if (end) el(svg, "circle", {cx: end[0], cy: end[1], r: 4, fill: l.color, stroke: "var(--surface)", "stroke-width": 2});
+  }
+  const cross = el(svg, "line", {y1: T, y2: H - B, stroke: "var(--ink2)", opacity: 0});
+  const area = el(svg, "rect", {x: L - 10, y: T, width: W - L - R + 20, height: H - T - B, fill: "transparent"});
+  area.onpointermove = e => {
+    const box = svg.getBoundingClientRect(), x = (e.clientX - box.left) * W / box.width;
+    const d = Math.max(1, Math.min(14, Math.round(1 + 13 * (x - L) / (W - L - R))));
+    cross.setAttribute("x1", X(d)); cross.setAttribute("x2", X(d)); cross.setAttribute("opacity", .5);
+    tip(e, "Day " + d + "\n" + lines.map(l => l.name + "  " + format(l.values[d - 1])).join("\n") + "\n" + reference.label);
+  };
+  area.onpointerleave = () => { cross.setAttribute("opacity", 0); tip(); };
+  $(id + "-legend").innerHTML = lines.map(l => `<span><i style="background:${l.color}"></i>${l.name}</span>`).join("") + `<span class="muted">dashed: ${reference.label}</span>`;
+}
+
+function valueTable(id, lines) {
+  $(id).innerHTML = "<table><tr><th>Day</th>" + RESULTS.days.map(d => `<th>${d}</th>`).join("") + "</tr>" +
+    lines.map(l => `<tr><td>${l.name}</td>` + l.values.map(v => `<td>${percent(v)}</td>`).join("") + "</tr>").join("") + "</table>";
+}
+
+function draw() {
+  const variable = +$("variable").value;
+  for (const [part, baseline] of [["crps", "IFS-ENS"], ["rmse", "IFS-HRES"]]) {     // the two comparisons with other models
+    const names = Object.keys(RESULTS[part]).filter(n => n !== baseline);
+    const lines = names.map((name, i) => ({name, color: `var(${COLORS[i]})`, values: difference(part, name, baseline, variable)}));
+    lineChart(part, lines, {value: 0, label: baseline + " = 0"}, percent);
+    valueTable(part + "-table", lines);
+  }
+  const spread = Object.keys(RESULTS.spread).map((name, i) => ({name, color: i ? "var(--ink2)" : "var(--s1)", values: RESULTS.spread[name].map(row => variable < 0 ? mean(row) : row[variable])}));
+  lineChart("spread", spread, {value: 1, label: "ideal = 1"}, v => v === null ? "–" : v.toFixed(3));
+}
+
+function scorecard() {
+  let html = "<tr><th></th>" + RESULTS.days.map(d => `<th style="text-align:center">${d}</th>`).join("") + "</tr>";
+  RESULTS.variables.forEach((v, i) => {
+    html += `<tr><td>${v}</td>`;
+    difference("crps", "Loocas", "IFS-ENS", i).forEach((x, d) => {
+      const strength = x === null ? 0 : Math.min(1, Math.abs(x) / 10);
+      const color = x === null ? "transparent" : `rgba(var(${x < 0 ? "--good" : "--bad"}),${(.08 + .62 * strength).toFixed(2)})`;
+      html += `<td class="c" style="background:${color}" data-tip="${v}, day ${d + 1}: ${percent(x)}">${x === null ? "" : (Math.abs(x) < .5 ? "" : x > 0 ? "+" : "−") + Math.abs(x).toFixed(0)}</td>`;
+    });
+    html += "</tr>";
+  });
+  $("card").innerHTML = html;
+  $("card").onpointermove = e => tip(e, e.target.dataset.tip);
+  $("card").onpointerleave = () => tip();
+}
+
+function sizes() {
+  const rows = [["Loocas", 9.9], ["NeuralGCM-ENS", 12], ["GenCast", 57], ["Sonny-ENS", 207], ["ArchesWeatherGen", 380]], svg = $("size");
+  rows.forEach(([name, millions], i) => {                            // one bar per model
+    const y = 14 + i * 50, width = 250 * millions / 380;
+    el(svg, "text", {x: 122, y: y + 15, "text-anchor": "end", class: i ? "" : "strong"}, name);
+    el(svg, "path", {d: `M130 ${y}h${Math.max(0, width - 4)}q4 0 4 4v14q0 4 -4 4h${-Math.max(0, width - 4)}z`, fill: i ? "var(--ink2)" : "var(--s1)", opacity: i ? .45 : 1});
+    el(svg, "text", {x: 138 + Math.max(4, width), y: y + 15, class: i ? "" : "strong"}, millions);
+  });
+}
+
+function design() {
+  const g = $("design");
+  const box = (x, y, w, h, title, note, fill) => { el(g, "rect", {x, y, width: w, height: h, rx: 8, fill, stroke: "var(--line)"}); el(g, "text", {x: x + w / 2, y: y + h / 2 - (note ? 3 : -4), "text-anchor": "middle", class: "strong"}, title); if (note) el(g, "text", {x: x + w / 2, y: y + h / 2 + 14, "text-anchor": "middle"}, note); };
+  const arrow = d => el(g, "path", {d, fill: "none", stroke: "var(--ink2)", "stroke-width": 1.5, "marker-end": "url(#arr)"});
+  el(g, "rect", {x: 256, y: 30, width: 412, height: 126, rx: 14, fill: "none", stroke: "var(--s1)", "stroke-width": 1.5});
+  el(g, "text", {x: 462, y: 20, "text-anchor": "middle", class: "strong"}, "Loop: 4 passes, same weights");
+  box(4, 62, 104, 58, "Weather now", "+ last change", "var(--mid)");
+  box(134, 62, 96, 58, "Prelude", "block A", "var(--soft)");
+  box(276, 62, 84, 58, "Block A", "", "var(--soft)");
+  box(380, 62, 84, 58, "Block B", "", "var(--soft)");
+  box(484, 62, 76, 58, "Stencil", "3 × 3", "var(--mid)");
+  box(580, 62, 70, 58, "+ Noise", "", "var(--mid)");
+  box(694, 62, 88, 58, "Coda", "block B", "var(--soft)");
+  box(808, 62, 88, 58, "Change", "12 or 24 h", "var(--mid)");
+  for (const [a, b] of [[108, 134], [230, 276], [360, 380], [464, 484], [560, 580], [650, 694], [782, 808]]) arrow(`M${a} 91H${b - 1}`);   // left to right
+  arrow("M615 120V142H318V121");
+  arrow("M852 120V196H56V121");
+  el(g, "text", {x: 454, y: 214, "text-anchor": "middle"}, "The new state starts the next forecast step. Blue boxes share two sets of weights.");
+}
+
+function headline() {
+  const wins = (part, other, day) => { const a = RESULTS[part].Loocas[day - 1], b = RESULTS[part][other][day - 1]; let n = 0, all = 0; a.forEach((x, i) => { if (x !== null && b[i] !== null) { all++; n += x < b[i]; } }); return `${n} of ${all}`; };
+  $("headline").textContent = `Compared with IFS-ENS, the ensemble of the European weather centre, Loocas has the lower error on ${wins("crps", "IFS-ENS", 3)} variables at day 3 and ${wins("crps", "IFS-ENS", 10)} at day 10 (CRPS, 2020). Larger machine learning ensembles such as GenCast and Sonny-ENS are more accurate; the charts below show by how much.`;
+}
+
+$("variable").innerHTML = '<option value="-1">Mean of all</option>' + RESULTS.variables.map((v, i) => `<option value="${i}">${v}</option>`).join("");
+$("variable").onchange = draw;
+headline(); design(); sizes(); scorecard(); draw();
+</script>
+</body>
+</html>

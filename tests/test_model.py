@@ -1,0 +1,126 @@
+"""Quick tests that need neither a GPU nor data: python -m unittest tests.test_model"""
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from loocas.config import STEPS, ModelConfig, steps_to
+from loocas.data.stats import KEYS, Normalizer
+from loocas.data.store import ERA5Store, forecast_starts, times_of_year
+from loocas.evaluation.metrics import fair_crps
+from loocas.model.checkpoint import load_model, save_model
+from loocas.model.network import Loocas, count_parameters
+from loocas.model.noise import SphereNoise
+from loocas.model.sphere import sphere_pad, upsample_2x
+from loocas.rollout import past_hours, rollout
+from loocas.training.optim import learning_rate
+
+T0 = torch.tensor([438288.0], dtype=torch.float64)
+
+
+class TestModel(unittest.TestCase):
+    """The network and its rollout."""
+
+    @classmethod
+    def setUpClass(cls):
+        """One small untrained model for all tests."""
+        torch.manual_seed(0)
+        cls.norm = Normalizer({k: torch.ones(69) if k.endswith("std") else torch.zeros(69) for k in KEYS})
+        cls.model = Loocas(ModelConfig(width=64, heads=2, ffn_width=128, loops=2, grid_channels=16, decoder_channels=16)).eval()
+        cls.observed = {h: torch.randn(1, 69, 128, 256).abs() for h in (0, -12, -24)}
+
+    def test_size(self):
+        """The released model has 9.9 million parameters."""
+        self.assertEqual(count_parameters(Loocas()), 9_928_019)
+
+    def test_untrained_model_predicts_no_change(self):
+        """The first forecast of an untrained model is the starting state."""
+        with torch.no_grad():
+            (_, state, _), = rollout(self.model, self.norm, self.observed, T0, [(12, 12)])
+        self.assertLess(float((state - self.observed[0]).abs().max()), 1e-5)
+
+    def test_same_seed_same_ensemble(self):
+        """Members differ, and the same seed gives the same forecast."""
+        with torch.no_grad():
+            self.model.loop_noise.depth_gain.fill_(1.0)
+            self.model.coarse_head.linear.weight.normal_(std=0.02)
+            run = lambda seed: [x for _, x, _ in rollout(self.model, self.norm, self.observed, T0, [(12, 12)], 2, generator=torch.Generator().manual_seed(seed))][0]
+            a, b, c = run(1), run(1), run(2)
+            self.model.loop_noise.depth_gain.zero_()
+            self.model.coarse_head.linear.weight.zero_()
+        self.assertTrue(torch.equal(a, b))
+        self.assertGreater(float((a[0] - a[1]).abs().max()), 1e-3)
+        self.assertGreater(float((a - c).abs().max()), 1e-3)
+
+    def test_checkpoint_file(self):
+        """Saving and loading keeps every weight and the normalisation."""
+        with tempfile.TemporaryDirectory() as folder:
+            save_model(Path(folder) / "m.safetensors", self.model, self.norm)
+            model, norm = load_model(Path(folder) / "m.safetensors", "cpu")
+        for (name, x), y in zip(self.model.state_dict().items(), model.state_dict().values(), strict=True):  # every tensor
+            self.assertTrue(torch.equal(x, y), name)
+        self.assertTrue(torch.equal(norm.std, self.norm.std))
+
+
+class TestSphere(unittest.TestCase):
+    """Operations on the globe."""
+
+    def test_padding_crosses_the_pole(self):
+        """The row beyond a pole is the nearest row on the opposite side."""
+        x = torch.arange(32.0).view(1, 1, 4, 8)
+        y = sphere_pad(x)[0, 0]
+        self.assertTrue(torch.equal(y[0, 1:-1], x[0, 0, 0].roll(4)))
+        self.assertTrue(torch.equal(y[1:-1, 0], x[0, 0, :, -1]))
+
+    def test_upsampling_keeps_constants(self):
+        """A constant field stays constant."""
+        self.assertTrue(torch.allclose(upsample_2x(torch.full((1, 1, 4, 8), 3.0)), torch.tensor(3.0)))
+
+    def test_noise(self):
+        """Variance 1 at the equator and near the poles; paired members are exactly opposite."""
+        x = SphereNoise(32, 64, 18.0, 2.0)(4, 1, 400, True, torch.Generator().manual_seed(0))
+        self.assertTrue(torch.allclose(x[0], -x[1], atol=1e-5))
+        for rows in (slice(0, 3), slice(14, 18)):  # near the south pole, at the equator
+            self.assertAlmostEqual(float(x[:, :, :, rows].var()), 1.0, delta=0.1)
+
+
+class TestNumbers(unittest.TestCase):
+    """Scores, schedules and data files."""
+
+    def test_fair_crps(self):
+        """The fast formula equals the definition."""
+        e = torch.randn(5, 100, dtype=torch.float64)
+        spread = (e[:, None] - e[None]).abs().sum((0, 1)) / (2 * 5 * 4)
+        self.assertTrue(torch.allclose(fair_crps(e), e.abs().mean(0) - spread))
+
+    def test_steps(self):
+        """12-hour steps to day 3, then 24-hour steps to day 14."""
+        self.assertEqual((len(STEPS), STEPS[5], STEPS[6], STEPS[-1]), (17, (12, 72), (24, 96), (24, 336)))
+        self.assertEqual(past_hours(STEPS), [-12, 0])
+        self.assertEqual(steps_to(24), [(12, 12), (12, 24)])
+
+    def test_learning_rate(self):
+        """Warm-up, constant part and decay."""
+        rate = lambda step: learning_rate(step, 1000, 1.0, 0.1, 100, 0.5)
+        self.assertLess(rate(0), 0.05)
+        self.assertEqual(rate(300), 1.0)
+        self.assertLess(rate(999), 0.2)
+
+    def test_store(self):
+        """Reads the right frame across the turn of the year."""
+        with tempfile.TemporaryDirectory() as folder:
+            for year in (2001, 2002):  # sparse files: only the first and the last frame are written
+                x = np.lib.format.open_memmap(Path(folder) / f"{year}.npy", mode="w+", dtype=np.float32, shape=(len(times_of_year(year)), 69, 128, 256))
+                x[0], x[-1] = year, year + 0.5
+                del x
+            store = ERA5Store(folder, [2001, 2002])
+            first = store.index_of(np.datetime64("2002-01-01T00"))
+            got = store.read([first - 1, first])
+            self.assertEqual((got[0, 0, 0, 0], got[1, 68, 127, 255]), (2001.5, 2002.0))
+            self.assertEqual(len(forecast_starts(store, 2002)), 730)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,14 @@
+__pycache__/
+*.egg-info/
+.venv/
+build/
+dist/
+# data and results are large and can be made again
+/data/
+/runs/
+/results/
+*.zarr/
+*.nc
+*.npy
+.DS_Store
+!/scores/*.nc

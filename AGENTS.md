@@ -1,0 +1,38 @@
+# Guide for coding agents
+
+Loocas is a 9.9M-parameter looped Transformer for global weather forecasts: one deterministic checkpoint, one ensemble checkpoint.
+If a user gives you this repository or its Hugging Face page and asks for something, read `skills/loocas/SKILL.md` first. It has the
+commands and sizes for installing, forecasting, evaluating and training, and answers to common questions.
+
+## Commands
+
+```bash
+uv sync                                       # exact tested environment (.venv); or: pip install -e .
+uv run loocas check                           # GPU, data, checkpoints; always start here
+uv run loocas <command> --help                # download, stats, train, forecast, evaluate, compare
+uv run python -m unittest tests.test_model    # CPU, no data
+uv run python -m unittest tests.test_turbo    # needs an NVIDIA GPU
+```
+
+## Map
+
+| Path | Content |
+|:--|:--|
+| `loocas/config.py` | variables, grid, years, forecast steps, model size |
+| `loocas/model/` | `network.py` (one step), `layers.py`, `noise.py`, `sphere.py`, `solar.py`, `checkpoint.py` |
+| `loocas/rollout.py` | chains steps; used by training, evaluation and inference |
+| `loocas/data/` | download, statistics, reading, training samples |
+| `loocas/training/` | `train.py` (all stages), `losses.py`, `optim.py`, `validate.py`; settings in `configs/loocas.yaml` |
+| `loocas/inference/` | `forecast.py`; `turbo/` is the fast engine |
+| `loocas/evaluation/` | WeatherBench scores and comparison with other models |
+| `scores/` | our 2020 scores in the WeatherBench format |
+| `ablation/`, `other_eval/` | ablation studies and evaluation of other models |
+
+## Rules
+
+- 2019 is for choices, 2020 is only for the final test. Never tune anything on 2020.
+- State tensors are (batch, 69, 128, 256), latitude from south to north, longitude from 0. The variable order is `config.VARIABLES`.
+- Parameter names are part of the checkpoint format. Do not rename them.
+- A change to `model/` also needs the same change in `inference/turbo/engine.py`; `tests/test_turbo.py` compares the two.
+- Every function has a docstring, and a comment says what each loop does. Files name the sources of borrowed ideas at the top.
+- Ask the user before downloads over 10 GB and before training runs.

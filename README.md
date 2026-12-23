@@ -1,0 +1,113 @@
+# Loocas
+
+**A looped Transformer for global weather forecasts, with 9.9 million parameters.**
+
+Loocas is "LoopCast" without the p and the t. Most weather models stack many different layers. Loocas has two Transformer blocks and
+applies them four times. Small adapters tell the blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop
+and turns the single forecast into an ensemble.
+
+- **Small:** 9.9M parameters, 40 MB per checkpoint. The weights are part of this repository.
+- **Ensemble and single forecasts** to 14 days, 69 variables, 1.4° grid.
+- **Training cost:** about 170 A100 GPU-hours for the ensemble model, all stages included.
+- **Open:** data preparation, training, evaluation and a fast inference engine.
+
+## Quick start
+
+```bash
+git clone <this repository> loocas && cd loocas
+uv sync                      # or: pip install -e .   or: conda env create -f environment.yml
+uv run loocas check          # what is installed, which GPU, what is missing
+
+uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --start 2020-01-01T00 --out forecast.nc
+```
+
+The last command downloads the starting states (no account needed) and writes mean and spread of 50 members for 14 days. Without a GPU, use
+`--members 0` with `checkpoints/loocas-deterministic.safetensors`.
+
+**With a coding agent:** give it the link to this repository and ask, for example, "make an ensemble forecast for 1 March 2020 and plot Z500".
+[AGENTS.md](AGENTS.md) and [skills/loocas](skills/loocas/SKILL.md) tell it how to set up, forecast, evaluate and train.
+
+## Results
+
+ERA5 as truth, year 2020, 732 starts (00 and 12 UTC), WeatherBench grid of 240 × 121 points, 23 variables. The other scores are the official
+WeatherBench files. Each cell shows on how many variables Loocas has the smaller error, and in brackets the mean difference of the error
+(negative means that Loocas is better).
+
+<!-- RESULTS -->
+The 2020 ensemble evaluation is still running. `docs/make_results.py` fills in this part and the charts of the project page.
+<!-- /RESULTS -->
+
+All choices were made on 2019; 2020 was used once. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
+A single forecast that is trained for low RMSE becomes smoother with lead time, which helps its RMSE; keep that in mind for the second table.
+`uv run loocas compare --help` compares with every official model, and `scores/` has our files.
+
+<!-- TURBO -->
+<!-- /TURBO -->
+
+## How it works
+
+```
+state, last change, sunlight, orography
+   │
+   ├─ stem and 2×2 patches ─► 8,192 tokens
+   │
+   ├─ prelude ─► [ block A ─► block B ─► 3×3 stencil ─► + noise ─► norm ] × 4 ─► loop highway ─► coda
+   │                 same weights every time, plus small adapters
+   ▼
+decoder ─► change over the next 12 or 24 hours
+```
+
+One call of the network is one forecast step: 12 hours up to day 3, then 24 hours. A 14-day forecast takes 17 steps.
+
+- **Shared weights.** Prelude and coda reuse the two blocks as well, so ten block calls share two sets of weights.
+- **Noise inside the loop.** One small module acts at every pass. Its strength depends on the loop depth, the step length and the state of
+  the atmosphere. Each step draws three independent fields of one spatial scale, and the loop depth decides how they are mixed.
+- **Training in stages.** Single steps with a random number of loops, then four loops, then forecasts of several days, then the ensemble with
+  a loss made of CRPS, patches and waves. [configs/loocas.yaml](configs/loocas.yaml) has every setting.
+
+## Reproduce
+
+| Step | Command | Size |
+|:--|:--|:--|
+| Data | `loocas download train --data-dir data/era5` | 570 GB (1979–2021) |
+| Statistics | `loocas stats --data-dir data/era5 --out data/era5/stats.npz` | |
+| Training | `torchrun --standalone --nproc_per_node=4 -m loocas train --data-dir data/era5 --out-dir runs/loocas` | see below |
+| References | `loocas download reference --ref-dir data/reference` | |
+| Evaluation | `torchrun --standalone --nproc_per_node=4 -m loocas evaluate --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --data-dir data/era5 --ref-dir data/reference --out-dir results/ensemble` | |
+
+Measured GPU-hours on A100 (40 GB), four GPUs in parallel:
+
+| Stage | Updates | GPU-hours |
+|:--|--:|--:|
+| `base`, `base_refine` | 150,000 | 78 |
+| `finetune` | 54,780 | 23 |
+| `rollout`, up to the chosen checkpoint | 5,928 | 19 |
+| `noise_warmup`, `ensemble`, `ensemble_rollout` | 24,000 | 48 |
+| `long_rollout` (deterministic model only) | 1,824 | 9 |
+
+`checkpoints/loocas-rollout.safetensors` is the model after the first three rows. The ensemble can be trained from it alone:
+add `--init checkpoints/loocas-rollout.safetensors --stages noise_warmup ensemble ensemble_rollout`.
+
+This repository is a cleaned-up version of our research code. Model, losses, schedules and optimiser were checked against the original, but
+the full training has not been repeated with the cleaned-up code. Checkpoint choice is simpler here: one score on 23 variables in every stage.
+
+## Limits
+
+The grid of 1.4° cannot resolve fronts, tropical cyclone cores or local extremes, and there is no precipitation. The model was trained
+on ERA5 and tested from ERA5 states, not from an operational analysis. Loocas is research software and not meant for safety decisions.
+
+## Sources
+
+Loocas builds on ideas from many projects, named at the top of the files that use them and in [NOTICE](NOTICE):
+[Stormer](https://github.com/tung-nd/stormer) (variables, tokens, weights),
+[Huginn](https://arxiv.org/abs/2502.05171) and the [Universal Transformer](https://arxiv.org/abs/1807.03819) (loops),
+[Relaxed Recursive Transformers](https://arxiv.org/abs/2410.20672) (adapters per pass),
+[SDL](https://arxiv.org/abs/2512.18815) (noise layers),
+[Sonny](https://arxiv.org/abs/2603.21284), [Otter](https://arxiv.org/abs/2603.05445), [ATLAS](https://arxiv.org/abs/2601.18111),
+[Earth2Studio](https://github.com/NVIDIA/earth2studio), [miniwx](https://github.com/NVlabs/miniwx),
+[Muon](https://github.com/KellerJordan/Muon) and [WeatherBench](https://github.com/google-research/weatherbenchX).
+Training data: ERA5 (Copernicus Climate Change Service / ECMWF, CC BY 4.0) through WeatherBench 2.
+
+## License
+
+Code: [Apache 2.0](LICENSE). Weights: [CC BY-NC-SA 4.0](LICENSE-WEIGHTS), for non-commercial use.

@@ -1,0 +1,8 @@
+# conda env create -f environment.yml && conda activate loocas
+name: loocas
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - -e .[plots]

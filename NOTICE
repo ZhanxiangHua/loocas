@@ -1,0 +1,48 @@
+Loocas
+Copyright 2026 The Loocas authors
+
+The code is released under the Apache License 2.0 (LICENSE).
+The model weights in checkpoints/ are released under CC BY-NC-SA 4.0 (LICENSE-WEIGHTS).
+
+Loocas is an independent implementation. It uses ideas, formulas and in some places small pieces of logic from the projects
+below. Each source file names its sources at the top.
+
+Software
+  Stormer (tung-nd/stormer), MIT License, Copyright (c) 2024 Tung Nguyen
+    Choice and order of the 69 variables, variable weights of the first training stage, model layout with patch tokens and adaLN.
+  Huginn (seal-rg/recurrent-pretraining), Apache License 2.0, Copyright [2025] Jonas Geiping, John Kirchenbauer, Sean McLeish,
+  Khalid Saifullah, Manli Shu, Neel Jain, Siddarth Singh, Abhimanyu Hans, Monte Hoover and Prajwal Singhanaia;
+  Copyright [2023] Lightning AI
+    Looped Transformer with prelude, core and coda; random number of loops in the first training stage.
+  CREDIT / Stochastic Decomposition Layers (NCAR/miles-credit), Apache License 2.0
+    Noise layers of the form factor * noise * style * gain.
+  Earth2Studio (NVIDIA/earth2studio), Apache License 2.0, Copyright 2024-2026 NVIDIA Corporation
+    Random fields on the sphere with a Matern spectrum.
+  miniwx (NVlabs/miniwx), Apache License 2.0, Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES
+    Energy score of small patches; softplus that keeps humidity positive.
+  Muon (KellerJordan/Muon), MIT License, Copyright (c) 2024 Keller Jordan
+    Optimiser. We use the implementation in PyTorch.
+  WeatherBench 2 (google-research/weatherbench2) and WeatherBench-X (google-research/weatherbenchX), Apache License 2.0
+    Evaluation protocol, regions, scores and file format.
+
+Papers
+  The sources of further ideas are listed in README.md and in the files that use them.
+
+Data
+  The weights were trained on ERA5 (Hersbach et al. 2020, https://doi.org/10.1002/qj.3803), obtained through WeatherBench 2.
+  ERA5: (c) ECMWF, Copernicus Climate Change Service, licensed under CC BY 4.0, modified (regridded). Neither the European Commission nor ECMWF is responsible for
+  any use that may be made of the Copernicus information or data it contains.
+
+MIT License text, for Stormer and Muon
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files
+  (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge,
+  publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+  subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR
+  ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH
+  THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
