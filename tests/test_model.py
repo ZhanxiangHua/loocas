@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from loocas.evaluation.evaluate import every_nth
 from loocas.config import STEPS, ModelConfig, steps_to
 from loocas.data.stats import KEYS, Normalizer
 from loocas.data.store import ERA5Store, forecast_starts, times_of_year
@@ -120,6 +121,12 @@ class TestNumbers(unittest.TestCase):
             got = store.read([first - 1, first])
             self.assertEqual((got[0, 0, 0, 0], got[1, 68, 127, 255]), (2001.5, 2002.0))
             self.assertEqual(len(forecast_starts(store, 2002)), 730)
+
+    def test_every_nth(self):
+        """A part of the year has as many 00 UTC as 12 UTC starts."""
+        self.assertEqual(every_nth(range(732), 1), list(range(732)))
+        picked = every_nth(range(732), 4)
+        self.assertEqual((len(picked), sum(i % 2 for i in picked)), (183, 91))
 
 
 if __name__ == "__main__":

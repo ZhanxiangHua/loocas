@@ -15,7 +15,7 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Sequence
 
 import numpy as np
 import torch
@@ -84,6 +84,12 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
+def every_nth(starts: Sequence[int], n: int) -> List[int]:
+    """Every n-th start. For an even n, 00 and 12 UTC take turns, because plain steps would only give 00 UTC."""
+    picked = [i + (i // n % 2 if n % 2 == 0 else 0) for i in range(0, len(starts), n)]
+    return [starts[i] for i in picked if i < len(starts)]
+
+
 def main() -> None:
     """Run all forecasts, one start at a time on every GPU, and combine the scores."""
     a = parse_args()
@@ -95,7 +101,7 @@ def main() -> None:
     folder.mkdir(parents=True, exist_ok=True)
     forecaster = Forecaster(a.checkpoint, device=device, engine=a.engine, chunk=a.chunk)
     store, reference, to_grid = ERA5Store(a.data_dir, [a.year - 1, a.year]), Reference(a.ref_dir, a.year, device), ToWeatherBenchGrid(device)
-    steps, starts = steps_to(24 * a.days), forecast_starts(store, a.year)[::a.every]
+    steps, starts = steps_to(24 * a.days), every_nth(forecast_starts(store, a.year), a.every)
     names = [str(store.times[i]).replace("-", "") for i in starts]  # 20200101T00
     mine = list(zip(starts, names))[rank::world]
     for n, (start, name) in enumerate(mine):  # every GPU takes its own share of the starts
