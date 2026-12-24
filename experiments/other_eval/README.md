@@ -54,6 +54,8 @@ GenCast needs a GPU with 80 GB, GraphCast one with 40 GB or more.
   `torch.compile` around the network, without changes to make their code compile better. The table also gives the times without it.
 - Median of several forecasts after warm-up, on the same GPU type for all models, with nothing else running on it.
 - 16-bit precision for every model whose authors trained or released it that way: all except Pangu-Weather and GenCast.
+  The inference scripts of Stormer and ArchesWeather do not set it, their training settings do. In 32 bit both are slower, Stormer 6 times.
+  In 16 bit, one attention layer of Stormer needs PyTorch's plain attention to run at all, see `models/stormer.py`.
   PyTorch models are timed as released and with `torch.compile`; JAX always compiles; ONNX Runtime
   optimises by itself.
 - Inputs are random numbers with realistic size. This is only for speed: no skill may be computed from these runs.
