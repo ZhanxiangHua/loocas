@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from loocas.config import ModelConfig
@@ -19,7 +20,7 @@ sys.path.insert(0, str(ROOT / "experiments/noise_ablation"))
 import variants  # noqa: E402
 
 T0 = torch.tensor([438288.0], dtype=torch.float64)
-COMMANDS = ["loop_ablation/train.py", "loop_ablation/evaluate.py", "noise_ablation/train.py", "noise_ablation/evaluate.py", "heatwave/run.py",
+COMMANDS = ["loop_ablation/train.py", "loop_ablation/evaluate.py", "noise_ablation/train.py", "noise_ablation/evaluate.py", "heatwave/run.py", "cyclones/run.py",
             "other_eval/timing.py", "other_eval/skill.py", "other_eval/skill_inputs.py", "paper_figures/make_figures.py", "paper_figures/make_design.py",
             "paper_figures/design_data.py"]
 
@@ -37,6 +38,23 @@ class TestCommands(unittest.TestCase):
                 text = run.communicate(timeout=300)[0]
                 self.assertEqual(run.returncode, 0, text)
                 self.assertIn("usage", text)
+
+
+class TestCycloneTracker(unittest.TestCase):
+    """The tracker of experiments/cyclones on an artificial storm."""
+
+    def test_moving_storm(self):
+        """A moving low is followed across the edge of the grid, next to a deeper one that does not move; without a low there is no track."""
+        sys.path.insert(0, str(ROOT / "experiments/cyclones"))
+        import run
+        sys.path.pop(0)
+        lat, lon = np.meshgrid(run.LAT, run.LON)
+        low = lambda y, x, depth: -depth * np.exp(-(run.distance(lat, lon, y, x) / 2.5) ** 2)
+        path = [(20 + h * 0.08, (356 + h * 0.1) % 360) for h in run.LEADS]
+        fields = np.stack([101200 + low(y, x, 1500) + low(5.0, 340.0, 3000) for y, x in path])
+        got = run.track(fields, 20.0, 356.0)
+        self.assertLess(run.distance(got[:, 0], got[:, 1], *np.array(path).T).max(), 0.5)
+        self.assertTrue(np.isnan(run.track(np.full_like(fields, 101200.0), 20.0, 356.0)).all())
 
 
 class TestNoiseVariants(unittest.TestCase):

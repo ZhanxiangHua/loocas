@@ -114,7 +114,7 @@ def frontier() -> None:
                 ax.scatter(turbo, size, s=60, marker="*", c="white", edgecolors=INK, linewidths=0.6, zorder=3)
                 ax.annotate("fast engine", (turbo, size), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=6, color=SOFT)
                 rows.append((ref, "Loocas, fast engine", size, "--", f"{turbo:,.1f}", f"{turbo * 20 / 13:,.1f}", cell(value, "+.1f")))
-        ax.set(xscale="log", yscale="log", xlim=(2.5, 9000), ylim=(4, 9000), xlabel="Time for 50 ten-day forecasts on one A100 (s)", title=title)
+        ax.set(xscale="log", yscale="log", xlim=(2.5, 9000 if ref == "hres" else 900000), ylim=(4, 9000), xlabel="Time for 50 ten-day forecasts on one A100 (s)", title=title)
         ax.set_ylabel("Parameters (millions)" if ax is axes[0] else "")
         ax.grid(color=GRID, lw=0.5, zorder=0)
         bar = fig.colorbar(plt.cm.ScalarMappable(norm, ramp), ax=ax, shrink=0.8, pad=0.02, aspect=22)
@@ -324,9 +324,58 @@ def heatwave() -> None:
     fig.savefig(PLACES.out / "heatwave.pdf", dpi=300)
 
 
+def cyclones() -> None:
+    """Figure: tracks of all members for the two strongest hurricanes that kept 34 kt for 120 hours; table: mean errors over all hurricanes."""
+    results, tracks = json.loads((PLACES.cyclone_dir / "scores.json").read_text()), np.load(PLACES.cyclone_dir / "tracks.npz")
+    storms = json.loads((PLACES.cyclone_dir / "best_tracks_2020.json").read_text())
+    fig, axes = plt.subplots(2, 2, figsize=(6.5, 4.9), constrained_layout=True)
+    for row, storm in zip(axes, ("DELTA", "TEDDY")):  # one storm per row
+        best, start = storms[storm], results["starts"][storm]
+        times = [str(np.datetime64(start) + np.timedelta64(h, "h"))[:16] for h in range(0, 121, 6)]
+        seen = np.array([best[t][:2] for t in times])
+        every = np.concatenate([seen] + [tracks[f"{storm}|{start}|{m}"][..., :2].reshape(-1, 2) for m in ("loocas", "ifs")])
+        (south, west), (north, east) = np.nanquantile(every, 0.01, axis=0) - 2, np.nanquantile(every, 0.99, axis=0) + 2
+        extra = max(0, 1.45 * (north - south) / np.cos(np.deg2rad((south + north) / 2)) - (east - west)) / 2  # fill the width of the panel
+        west, east = west - extra, east + extra
+        for ax, model, light, dark, title in zip(row, ("loocas", "ifs"), (BLUE, ORANGE), ("#0c3a75", "#8f3407"), ("Loocas", "IFS-ENS")):  # one map per model
+            for line in coastline():
+                ax.plot(line[:, 0], line[:, 1], color="#8b8a86", lw=0.5)
+            x = np.concatenate([np.full((50, 1, 2), seen[0]), tracks[f"{storm}|{start}|{model}"][..., :2]], 1)
+            for member in x:
+                ax.plot(member[:, 1] - 360, member[:, 0], color=light, lw=0.6, alpha=0.35)
+            ax.plot(seen[:, 1] - 360, seen[:, 0], color=INK, lw=1.5, label="best track")
+            mean = np.nanmean(x, 0)[np.isfinite(x[..., 0]).sum(0) >= 20]
+            ax.plot(mean[:, 1] - 360, mean[:, 0], color=dark, lw=1.5, ls=(0, (4, 1.5)), label="ensemble mean")
+            ax.plot([], [], color=light, lw=0.8, label="members")
+            for h, n in ((48, 4), (72, 6), (96, 7), (120, 8)):  # the same time on both tracks
+                ax.plot(seen[h // 6, 1] - 360, seen[h // 6, 0], "o", color=INK, ms=4, zorder=5)
+                ax.plot(mean[n, 1] - 360, mean[n, 0], "o", mfc="white", mec=dark, mew=1.1, ms=4, zorder=5)
+                ax.annotate(f"{h} h", (seen[h // 6, 1] - 360, seen[h // 6, 0]), xytext=(7, -2), textcoords="offset points", fontsize=6.5, zorder=6,
+                            bbox={"facecolor": "white", "alpha": 0.7, "edgecolor": "none", "pad": 0.5})
+            ax.plot(seen[0, 1] - 360, seen[0, 0], "*", color="#eda100", mec=INK, mew=0.6, ms=10, zorder=5)
+            ax.set(xlim=(west - 360, east - 360), ylim=(south, north), aspect=1 / np.cos(np.deg2rad((south + north) / 2)))
+            ax.set_title(f"{storm.capitalize()}: {title}", loc="left")
+            ax.grid(color=GRID, lw=0.4)
+        row[0].set_ylabel("Latitude (°)")
+    axes[1, 0].legend(frameon=True, framealpha=0.85, edgecolor="none", fontsize=6.3, loc="upper right")
+    for ax in axes[1]:
+        ax.set_xlabel("Longitude (°)")
+    fig.savefig(PLACES.out / "cyclones.pdf")
+    lines = []
+    for test, title in (("one_start", "One start per storm, about 48\\,h before peak wind"), ("all_starts", "All 00\\,UTC starts")):  # two blocks of the table
+        e = [results[test][str(h)] for h in (24, 48, 72, 96, 120)]
+        lines.append(f"\\multicolumn{{6}}{{l}}{{\\emph{{{title}}}}}\\\\")
+        for i, name in enumerate(("Loocas", "IFS-ENS")):
+            cells = [f"{x['members_mean_km'][i]:.0f} \\pm {x['std_between_storms_km'][i]:.0f}" for x in e]
+            lines.append(f"{name} & " + " & ".join(f"$\\mathbf{{{c}}}$" if x["members_mean_km"][i] < x["members_mean_km"][1 - i] else f"${c}$" for c, x in zip(cells, e)) + r"\\")
+        lines.append("Storms (starts) & " + " & ".join(f"{x['storms']} ({x['starts']})" for x in e) + r"\\")
+        lines += [r"\midrule"] if test == "one_start" else []
+    (PLACES.out / "cyclone_rows.tex").write_text("\n".join(lines) + "\n")
+
+
 def main() -> None:
     """Command line, see the top of this file."""
-    parts, results = ["frontier", "ssr", "scorecard", "passes", "loop", "heatwave"], REPO / "experiments/other_eval/results"
+    parts, results = ["frontier", "ssr", "scorecard", "passes", "loop", "heatwave", "cyclones"], REPO / "experiments/other_eval/results"
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("parts", nargs="*", help=f"default: all of {' '.join(parts)}")
     p.add_argument("--out", type=Path, required=True)
@@ -336,10 +385,11 @@ def main() -> None:
     p.add_argument("--loop-dir", type=Path, default=REPO / "runs/loop", help="output of loop_ablation/, two-epoch runs and the sweeps of the main model")
     p.add_argument("--loop-long-dir", type=Path, default=REPO / "runs/loop_long", help="output of loop_ablation/, longer runs")
     p.add_argument("--heatwave-dir", type=Path, default=REPO / "runs/heatwave", help="output of heatwave/run.py")
+    p.add_argument("--cyclone-dir", type=Path, default=REPO / "runs/cyclones", help="output of cyclones/run.py")
     p.parse_args(namespace=PLACES)
     PLACES.out.mkdir(parents=True, exist_ok=True)
     needs = {"frontier": PLACES.timing_dir, "ssr": official(), "scorecard": official(), "passes": PLACES.loop_dir / "after_k4/k_sweep.npz", "loop": PLACES.loop_dir,
-             "heatwave": PLACES.heatwave_dir}
+             "heatwave": PLACES.heatwave_dir, "cyclones": PLACES.cyclone_dir / "scores.json"}
     for part in PLACES.parts or parts:  # one figure each
         assert part in parts, f"unknown figure {part}"
         if needs[part].exists():

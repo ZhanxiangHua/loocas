@@ -14,6 +14,7 @@ uv run --with matplotlib python experiments/paper_figures/make_figures.py scorec
 | `loop.pdf`, `loop_rows.tex` | `--loop-dir`, `--loop-long-dir` | [`loop_ablation/run_all.sh`](../loop_ablation) |
 | `passes.pdf` | `base_full` and `after_k4` in `--loop-dir` | `loop_ablation/evaluate.py`, see its README |
 | `heatwave.pdf` | `--heatwave-dir` | [`heatwave/`](../heatwave) |
+| `cyclones.pdf`, `cyclone_rows.tex` | `--cyclone-dir` | [`cyclones/`](../cyclones) |
 | `design.pdf` | one forecast by the ensemble model | `design_data.py`, then `make_design.py` |
 
 ```bash

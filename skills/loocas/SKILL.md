@@ -70,7 +70,7 @@ uv run loocas compare --ours scores/loocas_ens_vs_era5_240x121_2020.nc --ref-dir
 ## Repeat the experiments of the paper
 
 Each folder in `experiments/` has a `README.md` with the question, the commands and the result: `loop_ablation/` (number of loop passes),
-`noise_ablation/` (parts of the noise layer), `heatwave/`, `other_eval/` (other models), `paper_figures/` (all figures). First run
+`noise_ablation/` (parts of the noise layer), `heatwave/`, `cyclones/` (hurricane tracks), `other_eval/` (other models), `paper_figures/` (all figures). First run
 `python -m unittest tests.test_experiments`, which needs no GPU or data. The two ablations train on 4 GPUs for hours: ask before starting them.
 
 ## Time other models on the user's GPU

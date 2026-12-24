@@ -2,7 +2,7 @@
 
 **Question:** how do size, speed and skill of Loocas compare with other published models?
 
-**Result:** timed on an A100 with 80 GB; GenCast and the 2020 scores of U-Cast and Stormer are not finished. The skill comes from the official 2020 scores of
+**Result:** timed on an A100 with 80 GB; the 2020 scores of U-Cast and Stormer are not finished. The skill comes from the official 2020 scores of
 WeatherBench; for U-Cast, Stormer and Sonny, which have none for the timed version, from our own runs (see Skill).
 
 ## What is compared

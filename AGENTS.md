@@ -27,7 +27,7 @@ uv run python -m unittest tests.test_turbo    # needs an NVIDIA GPU
 | `loocas/inference/` | `forecast.py`; `turbo/` is the fast engine |
 | `loocas/evaluation/` | WeatherBench scores and comparison with other models |
 | `scores/` | our 2020 scores in the WeatherBench format |
-| `experiments/` | one folder per experiment; `other_eval/` times other published models (`timing.py`, one file per model in `models/`, one environment per family in `envs/`), `loop_ablation/` tests how to train the loop, `noise_ablation/` which parts of the noise layer matter, `heatwave/` compares heatwave forecasts, `paper_figures/` draws the figures |
+| `experiments/` | one folder per experiment; `other_eval/` times other published models (`timing.py`, one file per model in `models/`, one environment per family in `envs/`), `loop_ablation/` tests how to train the loop, `noise_ablation/` which parts of the noise layer matter, `heatwave/` and `cyclones/` compare forecasts of heatwaves and hurricane tracks, `paper_figures/` draws the figures |
 
 ## Rules
 
