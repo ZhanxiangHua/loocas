@@ -26,7 +26,7 @@ uv run python -m unittest tests.test_turbo    # needs an NVIDIA GPU
 | `loocas/inference/` | `forecast.py`; `turbo/` is the fast engine |
 | `loocas/evaluation/` | WeatherBench scores and comparison with other models |
 | `scores/` | our 2020 scores in the WeatherBench format |
-| `ablation/`, `other_eval/` | ablation studies and evaluation of other models |
+| `experiments/` | one folder per experiment; `other_eval/` is for other published models |
 
 ## Rules
 
