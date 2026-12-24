@@ -22,7 +22,7 @@ for g in $groups; do
     onnx) run onnx pangu pangu; run onnx fuxi fuxi ;;          # released with a fixed batch size of one
     arches)
       for m in archesweather archesweathergen; do
-        run arches $m $m --members $sizes --repeats 3; run arches ${m}_compile $m --members $sizes --repeats 3 --compile
+        run arches ${m}_compile $m --members $sizes --repeats 3 --compile; run arches $m $m --members $sizes --repeats 3
       done ;;
     jax) run jax graphcast graphcast --members $sizes --repeats 3; run jax gencast gencast --members $sizes --repeats 2 --warmup 0 ;;
   esac

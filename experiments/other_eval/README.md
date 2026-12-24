@@ -56,9 +56,8 @@ GenCast needs a GPU with 80 GB, GraphCast one with 40 GB or more.
   10-day forecasts of both versions agree to 1e-5 of the spread of each field; in 16 bit they differ by rounding, about 1e-2, as much as
   16 and 32 bit differ in the original code.
 - Median of several forecasts after warm-up, on the same GPU type for all models, with nothing else running on it.
-- 16-bit precision for every model whose authors trained or released it that way: all except Pangu-Weather and GenCast.
-  The inference scripts of Stormer and ArchesWeather do not set it, their training settings do. In 32 bit both are slower, Stormer 6 times.
-  In 16 bit, one attention layer of Stormer needs PyTorch's plain attention to run at all, see `models/stormer.py`.
+- Precision as in each model's released inference code: 16 bit for Loocas, Sonny, U-Cast, FuXi and GraphCast, 32 bit for Stormer, ArchesWeather,
+  Pangu-Weather and GenCast. Stormer and ArchesWeather were trained in 16 bit and would run faster in it; say so next to their times.
   PyTorch models are timed as released and with `torch.compile`; JAX always compiles; ONNX Runtime
   optimises by itself.
 - Inputs are random numbers with realistic size. This is only for speed: no skill may be computed from these runs.

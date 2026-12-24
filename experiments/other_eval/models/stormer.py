@@ -1,8 +1,8 @@
 """Stormer (Nguyen et al. 2024, https://arxiv.org/abs/2312.03876, https://github.com/tung-nd/stormer), patch size 2.
 
 This is the "homogeneous" inference of the paper: the mean of three forecasts with steps of 6, 12 and 24 hours, 70 network calls to day
-10. The main results of the paper use the mean of 32 selected step sequences instead, which costs more. The precision is float16
-autocast, as in the released training settings; the released inference script does not set it and would run in float32, much slower.
+10. The main results of the paper use the mean of 32 selected step sequences instead, which costs more. The released
+inference script runs in float32. It was trained in 16 bit.
 """
 from __future__ import annotations
 
@@ -27,21 +27,13 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
     saved = load_tensors(weights / "weights/stormer/stormer_1.40625_patch_size_2.ckpt")
     model.load_state_dict({k.removeprefix("net."): v for k, v in saved.items() if k.startswith("net.")}, strict=True)
     model = model.to(device).eval()
-    about = info(model, networks=1, calls=sum(240 // h for h in intervals), steps=sum(240 // h for h in intervals), grid="128x256", precision="float16")
+    about = info(model, networks=1, calls=sum(240 // h for h in intervals), steps=sum(240 // h for h in intervals), grid="128x256", precision="float32")
 
     def constant(name: str) -> torch.Tensor:
         """One of the released normalisation files as (1, 69, 1, 1)."""
         z = np.load(repo / f"normalization_constants/{name}.npz")
         return torch.tensor(np.concatenate([z[v] for v in names]).astype("float32"), device=device).view(1, -1, 1, 1)
     mean, std, change = constant("normalize_mean"), constant("normalize_std"), {h: constant(f"normalize_diff_std_{h}") for h in intervals}
-    # needed to run at all in 16 bit: PyTorch's fast attention cannot take the 8192 small attention problems that combine the variables
-    combine = model.embedding.channel_agg.forward
-
-    def combine_variables(*args, **kwargs):
-        """The same attention, computed with plain matrix products."""
-        with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):
-            return combine(*args, **kwargs)
-    model.embedding.channel_agg.forward = combine_variables
     if compiled:
         make_compilable(model)
     network = torch.compile(model) if compiled else model
@@ -54,9 +46,7 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
         for hours in intervals:  # one complete forecast per step length
             x, days, length = start.expand(members, -1, -1, -1), [], torch.full((members,), hours / 10, device=device)
             for step in range(1, 240 // hours + 1):
-                with torch.autocast("cuda", dtype=torch.float16):
-                    y = network((x - mean) / std, names, length)
-                x = x + y.float() * change[hours]
+                x = x + network((x - mean) / std, names, length) * change[hours]
                 if step * hours % 24 == 0:
                     days.append(x)
             total = total + torch.stack(days)
