@@ -179,35 +179,36 @@ def scorecard() -> None:
 SIZES = {"x0.25": 2.67, "x0.5": 5.32, "x1": 9.86, "x2": 20.1, "flat_same_size": 9.73}
 
 
-def loop_runs() -> dict:
-    """{folder: (size, rule, flat, seed, {K: score}, sweep)} of all finished runs of the loop study."""
+def loop_runs(folder: Path) -> dict:
+    """{run: (size, rule, flat, seed, {K: score}, epochs)} of all finished runs of the loop study in one folder."""
     found = {}
-    for path in sorted(PLACES.loop_dir.glob("*_s4[23]*/k_best.json")):
+    for path in sorted(folder.glob("*_s4[23]*/k_best.json")):
         name = path.parent.name
         head, _, rest = name.partition("_s4")
         size, _, rule = head.rpartition("_")
-        found[name] = (size, rule, rest.endswith("_flat"), "4" + rest[0], k_scores(path.parent), np.load(path.parent / "k_sweep.npz"))
+        found[name] = (size, rule, rest.endswith("_flat"), "4" + rest[0], k_scores(path.parent), int(json.loads((path.parent / "run.json").read_text())["epochs"]))
     return found
 
 
 def loop() -> None:
     """Figure and table of the loop study, once the main runs at 1x size are there."""
-    runs = loop_runs()
+    short, long = loop_runs(PLACES.loop_dir), loop_runs(PLACES.loop_long_dir)
+    runs = list(long.values()) + list(short.values())
     calls = {"poisson": 13.6, "uniform": 14.0}
-    (PLACES.out / "loop_rows.tex").write_text("\\multicolumn{6}{c}{\\pending{runs in progress}}\\\\\n")
+    (PLACES.out / "loop_rows.tex").write_text("\\multicolumn{7}{c}{\\pending{runs in progress}}\\\\\n")
     if runs:
         lines, last = [], None
-        for size, rule, flat, seed, score, _ in sorted(runs.values(), key=lambda r: (r[2], SIZES[r[0]], r[1], r[3])):  # one row per run
-            if last is not None and (size, flat) != last:
+        for size, rule, flat, seed, score, epochs in sorted(runs, key=lambda r: (-r[5], r[2], SIZES[r[0]], r[1], r[3])):  # one row per run
+            if last is not None and (epochs, size, flat) != last:
                 lines.append(r"\midrule")
-            last, fixed = (size, flat), rule.isdigit()
+            last, fixed = (epochs, size, flat), rule.isdigit()
             low = min(v for k, v in score.items() if 2 <= k <= 10) if not flat else None
             best = "--" if flat else str(min(k for k, v in score.items() if 2 <= k <= 10 and v <= 1.005 * low))
             shown = score[int(rule)] if fixed else low
             million = 27.9 if flat and size == "x1" else SIZES[size]
-            lines.append(f"{million:.1f} & {'none (10 blocks)' if flat else 'fixed ' + rule if fixed else rule.capitalize()} & {seed} & {best} & {(2 * int(rule) + 2) if fixed else calls[rule]} & {shown:.3f}" + r"\\")
+            lines.append(f"{epochs} & {million:.1f} & {'none (10 blocks)' if flat else 'fixed ' + rule if fixed else rule.capitalize()} & {seed} & {best} & {(2 * int(rule) + 2) if fixed else calls[rule]} & {shown:.3f}" + r"\\")
         (PLACES.out / "loop_rows.tex").write_text("\n".join(lines) + "\n")
-    need = [r for r in runs.values() if r[0] == "x1" and not r[2] and r[3] == "42"]
+    need = next((x for x in ([r for r in group.values() if r[0] == "x1" and not r[2] and r[3] == "42"] for group in (long, short)) if len(x) >= 3), [])
     if len(need) < 3:
         print("loop figure: waiting for results")
         return
@@ -215,15 +216,17 @@ def loop() -> None:
     colour = {"poisson": BLUE, "uniform": ORANGE, "4": AQUA, "2": YELLOW, "8": MAGENTA}
     for _, rule, _, _, score, _ in sorted(need, key=lambda r: list(colour).index(r[1])):  # (a) one line per training rule
         k = [x for x in score if x >= 2]
-        axes[0].plot(k, [score[x] for x in k], color=colour[rule], lw=1.6, marker="o", ms=3, label=f"fixed {rule}" if rule.isdigit() else rule.capitalize())
-    axes[0].set(xlabel="Passes K at test time", ylabel="Error / IFS-HRES", yscale="log", title="(a) Training rule")
+        axes[0].plot(k, [score[x] for x in k], color=colour[rule], lw=1.6, ls=(0, (3, 2)) if rule == "uniform" else "-", marker="o", ms=3, label=f"fixed {rule}" if rule.isdigit() else rule.capitalize())
+    axes[0].set(xlabel="Passes K at test time", ylabel="Error / IFS-HRES", yscale="log", yticks=[1.2, 1.5, 2, 3, 4], yticklabels=["1.2", "1.5", "2", "3", "4"], title="(a) Training rule")
     axes[0].legend(frameon=False, fontsize=6.3, title="K in training", title_fontsize=6.3)
-    for size, rule, flat, seed, score, _ in runs.values():  # (b) one point per run
+    for size, rule, flat, seed, score, epochs in runs:  # (b) one point per run; open marks are the short runs
         fixed = rule.isdigit()
         y = score[int(rule)] if fixed else min(v for k, v in score.items() if 2 <= k <= 10)
-        axes[1].scatter(27.9 if flat and size == "x1" else SIZES[size], y, s=26, color=SOFT if flat else colour.get(rule, AQUA), marker="s" if flat else "o", edgecolors="white", linewidths=0.6, zorder=3)
-    axes[1].set(xlabel="Parameters (millions)", xscale="log", title="(b) Size")
+        shade, filled = SOFT if flat else colour.get(rule, AQUA), epochs > 2 or not long
+        axes[1].scatter(27.9 if flat and size == "x1" else SIZES[size], y, s=26, facecolors=shade if filled else "white", edgecolors="white" if filled else shade, marker="s" if flat else "o", linewidths=0.6 if filled else 1.2, zorder=3)
+    axes[1].set(xlabel="Parameters (millions)", ylabel="Error / IFS-HRES", xscale="log", xlim=(2.2, 34), xticks=[2.7, 5.3, 9.9, 20], xticklabels=["2.7", "5.3", "9.9", "20"], title="(b) Size")
     for ax in axes:
+        ax.minorticks_off()
         ax.grid(color=GRID, lw=0.5)
     fig.savefig(PLACES.out / "loop.pdf")
 
@@ -330,7 +333,8 @@ def main() -> None:
     p.add_argument("--ref-dir", type=Path, default=REPO / "data/reference", help="from `loocas download reference`")
     p.add_argument("--timing-dir", type=Path, default=results / "a100_80gb", help="output of other_eval/timing.py")
     p.add_argument("--skill-dir", type=Path, default=results / "skill", help="output of other_eval/skill.py")
-    p.add_argument("--loop-dir", type=Path, default=REPO / "runs/loop", help="output of loop_ablation/")
+    p.add_argument("--loop-dir", type=Path, default=REPO / "runs/loop", help="output of loop_ablation/, two-epoch runs and the sweeps of the main model")
+    p.add_argument("--loop-long-dir", type=Path, default=REPO / "runs/loop_long", help="output of loop_ablation/, longer runs")
     p.add_argument("--heatwave-dir", type=Path, default=REPO / "runs/heatwave", help="output of heatwave/run.py")
     p.parse_args(namespace=PLACES)
     PLACES.out.mkdir(parents=True, exist_ok=True)

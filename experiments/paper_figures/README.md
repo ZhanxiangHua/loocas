@@ -11,7 +11,7 @@ uv run --with matplotlib python experiments/paper_figures/make_figures.py scorec
 |:--|:--|:--|
 | `frontier.pdf`, `speed_rows.tex` | `--timing-dir`, `--skill-dir`, `--ref-dir` | [`other_eval/`](../other_eval), `loocas download reference` |
 | `scorecard.pdf`, `ssr.pdf` | `--ref-dir`; our own scores are in `scores/` | `loocas download reference` |
-| `loop.pdf`, `loop_rows.tex` | `--loop-dir` | [`loop_ablation/night.sh`](../loop_ablation) |
+| `loop.pdf`, `loop_rows.tex` | `--loop-dir`, `--loop-long-dir` | [`loop_ablation/run_all.sh`](../loop_ablation) |
 | `passes.pdf` | `base_full` and `after_k4` in `--loop-dir` | `loop_ablation/evaluate.py`, see its README |
 | `heatwave.pdf` | `--heatwave-dir` | [`heatwave/`](../heatwave) |
 | `design.pdf` | one forecast by the ensemble model | `design_data.py`, then `make_design.py` |
