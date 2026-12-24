@@ -71,7 +71,7 @@ def main() -> None:
     ensemble_file, single_file = (ROOT / "scores" / f"loocas_{kind}_vs_era5_240x121_2020.nc" for kind in ("ens", "det"))
     ensemble = section(ensemble_file, ENSEMBLES, "crps", a.ref_dir)
     single = section(single_file, SINGLE, "rmse", a.ref_dir)
-    spread = {"Loocas": read(ensemble_file, "unbiased_spread_skill"), "IFS-ENS": read(a.ref_dir / "scores/ens_vs_era5_240x121_2020.nc", "unbiased_spread_skill")}
+    spread = {"Loocas": read(ensemble_file, "unbiased_spread_skill"), "IFS-ENS": 1 / read(a.ref_dir / "scores/ens_vs_era5_240x121_2020.nc", "unbiased_spread_skill")}  # the official files store error / spread
     data = {"variables": SCORED, "days": DAYS, **{k: {name: as_json(x) for name, x in part.items()} for k, part in (("crps", ensemble), ("rmse", single), ("spread", spread))}}
     (ROOT / "docs/results.js").write_text("// written by docs/make_results.py\nconst RESULTS = " + json.dumps(data, separators=(",", ":")) + ";\n")
 
