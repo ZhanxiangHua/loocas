@@ -39,11 +39,11 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
     network, start = torch.compile(model) if compiled else model, mean + 0.1 * std * torch.randn(1, 69, 120, 240, device=device)
 
     @torch.no_grad()
-    def forecast(members: int):
-        """Daily means of the forecasts with different step lengths."""
-        total = 0.0
+    def average(begin: torch.Tensor) -> torch.Tensor:
+        """Daily means of the forecasts with different step lengths: (day, start, variable, lat, lon) in physical units."""
+        members, total = len(begin), 0.0
         for hours in intervals:  # one complete forecast per step length
-            x, days, length = start.expand(members, -1, -1, -1), [], torch.full((members,), hours / 10, device=device)
+            x, days, length = begin, [], torch.full((members,), hours / 10, device=device)
             for step in range(1, 240 // hours + 1):
                 with torch.autocast("cuda", dtype=torch.float16):
                     y = network((x - mean) / std, names, length)
@@ -51,5 +51,10 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
                 if step * hours % 24 == 0:
                     days.append(x)
             total = total + torch.stack(days)
-        yield from total / len(intervals)
+        return total / len(intervals)
+
+    def forecast(members: int):
+        """For timing.py: `members` equal starts."""
+        yield from average(start.expand(members, -1, -1, -1))
+    forecast.average, forecast.names = average, names  # for skill.py
     return forecast, about

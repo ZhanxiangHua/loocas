@@ -1,0 +1,125 @@
+"""Quick tests of the scripts in experiments/, without a GPU or data: python -m unittest tests.test_experiments"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import torch
+
+from loocas.config import ModelConfig
+from loocas.data.stats import KEYS, Normalizer
+from loocas.model.checkpoint import save_model
+from loocas.model.network import Loocas
+from loocas.rollout import rollout
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "experiments/noise_ablation"))
+import variants  # noqa: E402
+
+T0 = torch.tensor([438288.0], dtype=torch.float64)
+COMMANDS = ["loop_ablation/train.py", "loop_ablation/evaluate.py", "noise_ablation/train.py", "noise_ablation/evaluate.py", "heatwave/run.py",
+            "other_eval/timing.py", "other_eval/skill.py", "other_eval/skill_inputs.py", "paper_figures/make_figures.py", "paper_figures/make_design.py",
+            "paper_figures/design_data.py"]
+
+
+class TestCommands(unittest.TestCase):
+    """Every script starts and explains itself, which finds missing files and wrong imports."""
+
+    def test_help(self):
+        """All at the same time, because importing PyTorch takes a while."""
+        env = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"}
+        runs = {c: subprocess.Popen([sys.executable, str(ROOT / "experiments" / c), "--help"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd="/")
+                for c in COMMANDS}
+        for command, run in runs.items():  # each script is one test
+            with self.subTest(command):
+                text = run.communicate(timeout=300)[0]
+                self.assertEqual(run.returncode, 0, text)
+                self.assertIn("usage", text)
+
+
+class TestNoiseVariants(unittest.TestCase):
+    """The variants of the noise ablation are what their names say."""
+
+    def make(self, variant: str) -> Loocas:
+        """A small untrained network whose noise layers are switched on."""
+        torch.manual_seed(0)
+        model = variants.apply(Loocas(ModelConfig(width=64, heads=2, ffn_width=128, loops=2, grid_channels=16, decoder_channels=16)), variant)
+        with torch.no_grad():
+            model.loop_noise.depth_gain.fill_(1.0)
+            model.grid_noise.gain.fill_(1.0)
+            model.coarse_head.linear.weight.normal_(std=0.02)
+        return model
+
+    def fields(self, model: Loocas) -> torch.Tensor:
+        """Noise of the loop for four members: (field, member, row, column, channel)."""
+        x, _ = model.loop_noise.draw(4, 1, True, torch.Generator().manual_seed(1), torch.float32)
+        return x.unflatten(2, (model.rows, model.columns))
+
+    def test_scales(self):
+        """Neighbouring cells are alike in smooth fields, less so at small scales, and unrelated in per-cell noise. The variance is 1."""
+        near = {}
+        for variant in ("released", "three_scales", "per_cell", "three_scales+memory+per_cell"):  # correlation with the next column near the equator
+            x = self.fields(self.make(variant))[:, :, 28:36]
+            near[variant] = (x[:, :, :, 1:] * x[:, :, :, :-1]).mean((1, 2, 3, 4)) / x.square().mean((1, 2, 3, 4))
+            self.assertLess(float((x.square().mean() - 1).abs()), 0.1)
+            self.assertLess(float((x[:, 0] + x[:, 1]).abs().max()), 1e-5)  # pairs cancel
+        self.assertLess(float(near["per_cell"].abs().max()), 0.05)
+        self.assertLess(float(near["three_scales+memory+per_cell"].abs().max()), 0.05)
+        self.assertLess(float(near["released"].max() - near["released"].min()), 0.05)
+        self.assertTrue(bool(near["three_scales"][0] > near["three_scales"][1] > near["three_scales"][2]))
+
+    def test_memory(self):
+        """With memory, noise is related to that of the step before by 0.6, and asking again for a step gives the same noise."""
+        model = self.make("memory")
+
+        def at(hour: float, seed: int):
+            """Noise at a time."""
+            model.memory.now = hour
+            return model.loop_noise.draw(2, 1, True, torch.Generator().manual_seed(seed), torch.float32)
+        (a, style_a), (b, style_b), (again, _) = at(0, 1), at(12, 2), at(12, 2)
+        self.assertAlmostEqual(float((a * b).mean() / a.square().mean()), 0.6, delta=0.03)
+        self.assertTrue(torch.equal(b, again) and torch.equal(style_a, style_b))
+        model.memory.clear()
+        self.assertLess(abs(float((a * at(24, 3)[0]).mean())), 0.05)
+
+    def test_forecast_and_gradient(self):
+        """Every variant makes a forecast of two steps that can be trained, also when steps are recomputed."""
+        norm = Normalizer({k: torch.ones(69) if k.endswith("std") else torch.zeros(69) for k in KEYS})
+        observed = {h: torch.randn(1, 69, 128, 256).abs() for h in (0, -12, -24)}
+        for variant in ("three_scales+memory", "no_gate"):
+            with self.subTest(variant):
+                model = self.make(variant)
+                variants.freeze(model, variant, True)
+                grads = []
+                for keep in (2, 0):  # keep all activations, then recompute all steps
+                    if model.memory is not None:
+                        model.memory.clear()
+                    model.zero_grad(set_to_none=True)
+                    torch.manual_seed(5)
+                    states = [x for _, _, x in rollout(model.train(), norm, observed, T0, [(12, 12), (12, 24)], 2, paired=True, keep_last=keep)]
+                    states[-1].square().mean().backward()
+                    grads.append({n: p.grad.clone() for n, p in model.named_parameters() if p.grad is not None})
+                self.assertEqual("loop_noise.rho" in grads[0], "memory" in variant)
+                self.assertEqual("loop_noise.gate_up.weight" in grads[0], variant != "no_gate")
+                for name, g in grads[0].items():
+                    self.assertLess(float((g - grads[1][name]).norm()), 1e-3 * float(g.norm()) + 1e-9, name)
+
+    def test_file(self):
+        """A released file loads as a variant, and a trained variant loads again."""
+        norm = Normalizer({k: torch.ones(69) if k.endswith("std") else torch.zeros(69) for k in KEYS})
+        with tempfile.TemporaryDirectory() as folder:
+            save_model(Path(folder) / "a.safetensors", self.make("released"), norm)
+            model, _ = variants.load(Path(folder) / "a.safetensors", "cpu", "memory")
+            with torch.no_grad():
+                model.loop_noise.rho.fill_(1.0)
+            save_model(Path(folder) / "b.safetensors", model, norm)
+            again, _ = variants.load(Path(folder) / "b.safetensors", "cpu", "memory")
+            self.assertEqual(float(again.loop_noise.rho.detach().min()), 1.0)
+            with self.assertRaises(AssertionError):
+                variants.load(Path(folder) / "b.safetensors", "cpu", "released")
+
+
+if __name__ == "__main__":
+    unittest.main()

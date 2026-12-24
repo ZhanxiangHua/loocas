@@ -1,0 +1,25 @@
+# Figures and tables of the paper
+
+`make_figures.py` draws all figures and writes the rows of two tables from result files. It skips what has no results yet.
+
+```bash
+uv run --with matplotlib python experiments/paper_figures/make_figures.py --out figures                  # all, default folders
+uv run --with matplotlib python experiments/paper_figures/make_figures.py scorecard ssr --out figures    # these two need only the reference scores
+```
+
+| Output | Results it needs | Made by |
+|:--|:--|:--|
+| `frontier.pdf`, `speed_rows.tex` | `--timing-dir`, `--skill-dir`, `--ref-dir` | [`other_eval/`](../other_eval), `loocas download reference` |
+| `scorecard.pdf`, `ssr.pdf` | `--ref-dir`; our own scores are in `scores/` | `loocas download reference` |
+| `loop.pdf`, `loop_rows.tex` | `--loop-dir` | [`loop_ablation/night.sh`](../loop_ablation) |
+| `passes.pdf` | `base_full` and `after_k4` in `--loop-dir` | `loop_ablation/evaluate.py`, see its README |
+| `heatwave.pdf` | `--heatwave-dir` | [`heatwave/`](../heatwave) |
+| `design.pdf` | one forecast by the ensemble model | `design_data.py`, then `make_design.py` |
+
+```bash
+python experiments/paper_figures/design_data.py checkpoints/loocas-ensemble.safetensors data/era5 runs/figures/design_data.npz    # GPU, ERA5 of 2021
+uv run --with matplotlib python experiments/paper_figures/make_design.py runs/figures/design_data.npz figures/design.pdf
+```
+
+The maps need the coastlines of Natural Earth (`ne_50m_coastline.shp`) where cartopy keeps them; the error message says where to get them.
+The table of the noise ablation is printed by [`noise_ablation/evaluate.py`](../noise_ablation).

@@ -15,3 +15,14 @@ torchrun --standalone --nproc_per_node=4 experiments/loop_ablation/train.py --da
 torchrun --standalone --nproc_per_node=4 experiments/loop_ablation/evaluate.py runs/loop/x1_poisson --data-dir data/era5
 bash experiments/loop_ablation/night.sh data/era5 runs/loop 5.7     # all runs in order of importance; hours left as the last argument
 ```
+
+The same script tests a complete model with other numbers of passes, here the main model before and after its training at K = 4:
+
+```bash
+E="torchrun --standalone --nproc_per_node=4 experiments/loop_ablation/evaluate.py"
+$E runs/loocas/base_refine.safetensors --out runs/loop/base_full --data-dir data/era5         # end of the stage `base_refine`
+$E checkpoints/loocas-rollout.safetensors --out runs/loop/after_k4 --data-dir data/era5
+```
+
+**Result for the main model:** trained with random K, it works with any K from 3 to 10, and more than 4 passes gain at most 0.4%. After training
+at K = 4 it is 7% better at K = 4, partly because that training included forecasts of several days, and works at no other K.

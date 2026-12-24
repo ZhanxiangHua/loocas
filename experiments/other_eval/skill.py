@@ -1,10 +1,11 @@
-"""Forecasts of one year with U-Cast or Stormer, scored in the same way as Loocas. For models without official 2020 scores.
+"""Forecasts of one year with U-Cast, Stormer or Sonny, scored in the same way as Loocas. For models without official 2020 scores.
 
     python skill.py u_cast --weights $OTHER_MODELS --ref-dir data/reference --out-dir results/skill --shard 0/4     # one per GPU
     python skill.py u_cast --weights $OTHER_MODELS --ref-dir data/reference --out-dir results/skill --finish
 
 u_cast   the deep ensemble of the paper: 50 members from four networks (13, 13, 12, 12), run by the authors' own functions
 stormer  mean of three forecasts with steps of 6, 12 and 24 hours; needs --data-dir, the 1.4 degree data of Loocas
+sonny    the same mean; starts from the 1.5 degree states of skill_inputs.py
 
 Every start gets one file with everything needed for later questions, for 23 variables on the 1.5 degree grid of WeatherBench:
   scores    (METRICS, lead, region, variable), averages over 34 regions; products f, o: forecast and truth minus climatology
@@ -124,6 +125,29 @@ class Stormer:
             yield lead, self.to_grid(state[:, self.back].float())
 
 
+class Sonny:
+    """The mean of three step lengths, on the grid of WeatherBench without the row at the south pole."""
+    leads, members = list(range(24, 241, 24)), 0
+
+    def __init__(self, a: argparse.Namespace, device: torch.device) -> None:
+        """Load the network and open the states."""
+        from models.sonny import load
+        self.forecast, _ = load(a.weights, str(device), a.compile)
+        self.states, constant = np.load(a.weights / f"inputs/u_cast_{a.year}.npy", mmap_mode="r"), np.load(a.weights / f"inputs/u_cast_{a.year}_constant.npz")
+        self.device, self.times, names = device, constant["times"], [str(n) for n in constant["names"]]
+        self.starts, self.order = list(self.times[1:]), [names.index(v) for v in self.forecast.names]
+
+    def run(self, start: np.datetime64):
+        """Yield (lead, fields (1, 23, lon, lat))."""
+        now = np.array(self.states[int(np.searchsorted(self.times, start))])[self.order, :, 1:]
+        days = self.forecast.average(torch.from_numpy(now).to(self.device).transpose(-1, -2)[None])
+        for lead, state in zip(self.leads, days):  # one state per day; the missing row is a copy of its neighbour
+            x = torch.cat([state[:, :, :1], state], 2).transpose(-1, -2).double()
+            get = lambda v: x[:, self.forecast.names.index(v)]
+            fields = [torch.hypot(*(get(v.replace("wind_speed", f"{c}_component_of_wind")) for c in "uv")) if "wind_speed" in v else get(v) for v in SCORED]
+            yield lead, torch.stack(fields, 1)
+
+
 def finish(a: argparse.Namespace, folder: Path, model) -> None:
     """Join all starts and write the two result files."""
     files = sorted(folder.glob("[0-9]*.npz"))
@@ -151,7 +175,7 @@ def finish(a: argparse.Namespace, folder: Path, model) -> None:
 def main() -> None:
     """Command line, see the top of this file."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("model", choices=["u_cast", "stormer"])
+    p.add_argument("model", choices=["u_cast", "stormer", "sonny"])
     p.add_argument("--weights", type=Path, required=True)
     p.add_argument("--ref-dir", type=Path, required=True)
     p.add_argument("--data-dir", type=Path)
@@ -159,10 +183,10 @@ def main() -> None:
     p.add_argument("--year", type=int, default=2020)
     p.add_argument("--shard", default="0/1", help="i/n: every n-th start, beginning with the i-th")
     p.add_argument("--limit", type=int, help="only so many starts, spread over the year, for a test")
-    p.add_argument("--compile", action="store_true", help="Stormer only: the compiled version, same forecasts")
+    p.add_argument("--compile", action="store_true", help="Stormer and Sonny: the compiled version, same forecasts")
     p.add_argument("--finish", action="store_true")
     a = p.parse_args()
-    kind, folder = {"u_cast": UCast, "stormer": Stormer}[a.model], a.out_dir / f"{a.model}_{a.year}"
+    kind, folder = {"u_cast": UCast, "stormer": Stormer, "sonny": Sonny}[a.model], a.out_dir / f"{a.model}_{a.year}"
     folder.mkdir(parents=True, exist_ok=True)
     if a.finish:
         return finish(a, folder, kind)

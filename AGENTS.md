@@ -11,6 +11,7 @@ uv sync                                       # exact tested environment (.venv)
 uv run loocas check                           # GPU, data, checkpoints; always start here
 uv run loocas <command> --help                # download, stats, train, forecast, evaluate, compare
 uv run python -m unittest tests.test_model    # CPU, no data
+uv run python -m unittest tests.test_experiments   # scripts in experiments/, CPU, no data
 uv run python -m unittest tests.test_turbo    # needs an NVIDIA GPU
 ```
 
@@ -26,7 +27,7 @@ uv run python -m unittest tests.test_turbo    # needs an NVIDIA GPU
 | `loocas/inference/` | `forecast.py`; `turbo/` is the fast engine |
 | `loocas/evaluation/` | WeatherBench scores and comparison with other models |
 | `scores/` | our 2020 scores in the WeatherBench format |
-| `experiments/` | one folder per experiment; `other_eval/` times other published models (`timing.py`, one file per model in `models/`, one environment per family in `envs/`), `loop_ablation/` tests how to train the loop, `heatwave/` compares heatwave forecasts |
+| `experiments/` | one folder per experiment; `other_eval/` times other published models (`timing.py`, one file per model in `models/`, one environment per family in `envs/`), `loop_ablation/` tests how to train the loop, `noise_ablation/` which parts of the noise layer matter, `heatwave/` compares heatwave forecasts, `paper_figures/` draws the figures |
 
 ## Rules
 

@@ -1,0 +1,348 @@
+"""All figures and number tables of the paper, from the result files. Run it again whenever a result arrives.
+
+    uv run --with matplotlib python experiments/paper_figures/make_figures.py --out figures --ref-dir data/reference --loop-dir runs/loop
+    ... make_figures.py scorecard ssr --out figures --ref-dir data/reference      # only some: frontier ssr scorecard passes loop heatwave
+
+A figure or table whose results do not exist yet is skipped. README.md lists the command that makes each result.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import xarray as xr
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+
+from loocas.evaluation.compare import scores
+from loocas.evaluation.grid import SCORED
+from loocas.training.validate import IFS_2020
+
+REPO = Path(__file__).resolve().parents[2]
+END = "_vs_era5_240x121_2020.nc"
+OURS_DET, OURS_ENS = REPO / f"scores/loocas_det{END}", REPO / f"scores/loocas_ens{END}"
+COAST = Path.home() / ".local/share/cartopy/shapefiles/natural_earth/physical/ne_50m_coastline.shp"  # where cartopy keeps it
+PLACES = argparse.Namespace()  # folders with results, filled by main
+BLUE, ORANGE, AQUA, YELLOW, MAGENTA, INK, SOFT, GRID = "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#191919", "#666666", "#e4e4e4"
+EIGHT = {"geopotential_500": "Z500", "temperature_850": "T850", "specific_humidity_700": "Q700", "u_component_of_wind_850": "U850",
+         "v_component_of_wind_850": "V850", "2m_temperature": "T2m", "10m_u_component_of_wind": "U10", "mean_sea_level_pressure": "MSLP"}
+INDEX = [SCORED.index(v) for v in EIGHT]
+plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7.5, "axes.edgecolor": SOFT, "axes.labelcolor": INK, "text.color": INK, "xtick.color": SOFT,
+                     "ytick.color": SOFT, "axes.spines.top": False, "axes.spines.right": False, "axes.linewidth": 0.6, "pdf.fonttype": 42, "axes.titlesize": 8})
+
+
+def official() -> Path:
+    """Folder with the official WeatherBench scores."""
+    return PLACES.ref_dir / "scores"
+
+
+def score_file(source) -> Path:
+    """The file behind an entry of the two lists of models."""
+    if isinstance(source, Path):
+        return source
+    kind, name = source.split(":")
+    return (official() if kind == "official" else PLACES.skill_dir) / (name + END)
+
+
+def table(path, metric: str, days) -> np.ndarray:
+    """(days, 23) scores of one file."""
+    with xr.open_dataset(score_file(path), decode_timedelta=True) as d:
+        return np.array([scores(d, metric, day) for day in days], dtype=float)
+
+
+def skill(path, metric: str, reference: str) -> float:
+    """Improvement over the reference in percent: mean over days 1-10 and the eight variables that the file has."""
+    days = range(1, 11)
+    return float(np.nanmean((1 - table(path, metric, days) / table(official() / (reference + END), metric, days))[:, INDEX]) * 100)
+
+
+def seconds(name: str):
+    """Time for 50 forecasts at the fastest batch size and time per step, or None if the model has not been timed."""
+    path = PLACES.timing_dir / f"{name}.json"
+    if not path.exists():
+        return None
+    d = json.loads(path.read_text())
+    best = min(t["seconds_50_members"] for t in d["times"] if "seconds_50_members" in t)
+    return best, best * 1000 / 50 / d["steps"]
+
+
+def turbo_time(name: str) -> float:
+    """Time in our own inference engine."""
+    return seconds(f"{name}_turbo")[0]
+
+
+# name: (timing file, parameters in millions, score file, marker). Score files: ours, official:<name>, or run:<name> from skill.py
+DETERMINISTIC = {
+    "Loocas (ours)": ("loocas_deterministic", 9.93, OURS_DET, "*"), "Sonny": ("sonny", 23.6, "run:sonny", "o"),
+    "GraphCast": ("graphcast", 36.7, "official:graphcast", "s"), "Pangu-Weather": ("pangu", 64.0, "official:pangu", "D"),
+    "ArchesWeather-Mx4": ("archesweather", 338.6, "official:arches_weather_mx4", "^"), "Stormer": ("stormer", 468.8, "run:stormer", "v"),
+    "FuXi": ("fuxi", 3130.0, "official:fuxi", "P")}
+ENSEMBLE = {
+    "Loocas (ours)": ("loocas_ensemble", 9.93, OURS_ENS, "*"), "GenCast": ("gencast", 57.0, "official:gencast", "s"),
+    "ArchesWeatherGen": ("archesweathergen", 383.8, "official:arches_weather_gen", "^"), "U-Cast": ("u_cast", 3580.0, "run:u_cast", "o")}
+
+
+def frontier() -> None:
+    """Figure 1: size against time, colour = skill; and the table with the numbers behind it."""
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.75), constrained_layout=True)
+    ramp = LinearSegmentedColormap.from_list("skill", ["#d6e7fb", "#7fb3ef", "#257de0", "#0c3a75"])
+    rows = []
+    for ax, models, metric, ref, title in ((axes[0], DETERMINISTIC, "rmse", "hres", "(a) Single forecasts: RMSE skill vs IFS-HRES"), (axes[1], ENSEMBLE, "crps", "ens", "(b) Ensembles: CRPS skill vs IFS-ENS")):
+        points = []
+        for name, (file, size, path, marker) in models.items():  # one point per model that has both a time and a score
+            path = score_file(path)
+            own, fast = seconds(file), seconds(f"{file}_compile") or seconds(file)
+            value = skill(path, metric, ref) if path.exists() else None
+            cell = lambda x, f: r"\pending{running}" if x is None else format(x, f)
+            rows.append((ref, name, size, cell(own and own[0], ",.1f"), cell(fast and fast[0], ",.1f"), cell(fast and fast[1], ",.1f"), cell(value, "+.1f")))
+            if fast and value is not None:
+                points.append((name, size, fast[0], value, marker, file))
+        values = [p[3] for p in points]
+        norm = plt.Normalize(0, max(values) * 1.02)
+        for name, size, t, value, marker, file in points:
+            ours = "ours" in name
+            ax.scatter(t, size, s=150 if ours else 60, marker=marker, c=[ramp(norm(value))], edgecolors=INK, linewidths=0.6, zorder=3)
+            ax.annotate(f"{name}  {value:+.1f}%", (turbo_time(file) if ours else t, size), xytext=(0, -16 if ours or name == "GraphCast" else 9), textcoords="offset points", ha="left" if ours else "center", fontsize=6.6, weight="bold" if ours else "normal")
+            if ours:  # the same model in our own engine
+                turbo = turbo_time(file)
+                ax.plot([turbo, t], [size, size], color=SOFT, lw=0.8, zorder=2)
+                ax.scatter(turbo, size, s=60, marker="*", c="white", edgecolors=INK, linewidths=0.6, zorder=3)
+                ax.annotate("fast engine", (turbo, size), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=6, color=SOFT)
+                rows.append((ref, "Loocas, fast engine", size, "--", f"{turbo:,.1f}", f"{turbo * 20 / 13:,.1f}", cell(value, "+.1f")))
+        ax.set(xscale="log", yscale="log", xlim=(2.5, 9000), ylim=(4, 9000), xlabel="Time for 50 ten-day forecasts on one A100 (s)", title=title)
+        ax.set_ylabel("Parameters (millions)" if ax is axes[0] else "")
+        ax.grid(color=GRID, lw=0.5, zorder=0)
+        bar = fig.colorbar(plt.cm.ScalarMappable(norm, ramp), ax=ax, shrink=0.8, pad=0.02, aspect=22)
+        bar.set_label("Skill (%)", fontsize=6.5)
+        bar.outline.set_visible(False)
+    fig.savefig(PLACES.out / "frontier.pdf")
+    head = {"hres": r"\multicolumn{6}{l}{\emph{Single forecasts, RMSE against IFS-HRES}}\\", "ens": r"\multicolumn{6}{l}{\emph{Ensembles, CRPS against IFS-ENS}}\\"}
+    lines, last = [], None
+    for ref, name, size, *cells in rows:  # one table row per model
+        if ref != last:
+            lines += ([r"\midrule"] if last else []) + [head[ref]]
+        last = ref
+        lines.append(f"{name} & {size:,.1f} & " + " & ".join(cells) + r"\\")
+    (PLACES.out / "speed_rows.tex").write_text("\n".join(lines) + "\n")
+
+
+def ssr() -> None:
+    """Figure: spread-skill ratio by lead time, Loocas and IFS-ENS, eight variables."""
+    days = range(1, 15)
+    ours = table(OURS_ENS, "unbiased_spread_skill", days)[:, INDEX]
+    ens = 1 / table("official:ens", "unbiased_spread_skill", days)[:, INDEX]  # the official files store error / spread (checked with the IFS members)
+    fig, axes = plt.subplots(2, 4, figsize=(6.5, 2.9), sharex=True, sharey=True, constrained_layout=True)
+    for i, (ax, name) in enumerate(zip(axes.flat, EIGHT.values())):  # one panel per variable
+        ax.axhline(1, color=SOFT, lw=0.7, ls=(0, (4, 3)))
+        ax.plot(days, ens[:, i], color=ORANGE, lw=1.6, label="IFS-ENS")
+        ax.plot(days, ours[:, i], color=BLUE, lw=1.6, label="Loocas")
+        ax.set_title(name, loc="left")
+        ax.grid(axis="y", color=GRID, lw=0.5)
+        ax.set(xticks=[1, 5, 10, 14], ylim=(0.5, 1.15), yticks=[0.6, 0.8, 1.0])
+    axes[0, 0].legend(frameon=False, fontsize=6.8, loc="lower right")
+    fig.supxlabel("Lead time (days)", fontsize=7.5)
+    fig.supylabel("Spread / error", fontsize=7.5)
+    fig.savefig(PLACES.out / "ssr.pdf")
+
+
+def scorecard() -> None:
+    """Figure: change against IFS for 19 variables, days 1 to 10. Wind speeds are left out, because U and V are shown."""
+    rows = [i for i, v in enumerate(SCORED) if "wind_speed" not in v]
+    days, short = range(1, 11), {"geopotential": "Z", "temperature": "T", "u_component_of_wind": "U", "v_component_of_wind": "V", "specific_humidity": "Q"}
+    label = {"2m_temperature": "T2m", "mean_sea_level_pressure": "MSLP", "10m_u_component_of_wind": "U10", "10m_v_component_of_wind": "V10"}
+    names = [label.get(v) or short[v.rsplit("_", 1)[0]] + v.rsplit("_", 1)[1] for v in (SCORED[i] for i in rows)]
+    ramp = LinearSegmentedColormap.from_list("d", ["#0c3a75", "#257de0", "#a9cbf3", "#f0f0f0", "#f9c3a5", "#f47230", "#8f3405"])
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.9), constrained_layout=True, sharey=True)
+    for ax, path, metric, ref, title, top in ((axes[0], OURS_DET, "rmse", "hres", "(a) Single forecast vs IFS-HRES: RMSE", 20), (axes[1], OURS_ENS, "crps", "ens", "(b) Ensemble vs IFS-ENS: CRPS", 10)):
+        x = ((table(path, metric, days) / table(official() / (ref + END), metric, days)) - 1).T[rows] * 100
+        im = ax.imshow(x, cmap=ramp, norm=TwoSlopeNorm(0, -top, top), aspect="auto")
+        for (i, j), v in np.ndenumerate(x):  # the number in every cell
+            ax.text(j, i, f"{v:+.0f}" if metric == "rmse" else f"{v:+.1f}", ha="center", va="center", fontsize=5.4, color="white" if abs(v) > 0.62 * top else INK)
+        ax.set(xticks=range(10), xticklabels=days, yticks=range(len(rows)), yticklabels=names, xlabel="Lead time (days)")
+        ax.set_title(title, fontsize=7.6)
+        ax.set_xticks(np.arange(-0.5, 10), minor=True)
+        ax.set_yticks(np.arange(-0.5, len(rows)), minor=True)
+        ax.grid(which="minor", color="white", lw=1)
+        ax.tick_params(which="both", length=0)
+        ax.spines[:].set_visible(False)
+        bar = fig.colorbar(im, ax=ax, orientation="horizontal", shrink=0.75, aspect=30, pad=0.01)
+        bar.set_label("Change of the error (%), blue = Loocas better", fontsize=6.5)
+        bar.outline.set_visible(False)
+    fig.savefig(PLACES.out / "scorecard.pdf")
+
+
+SIZES = {"x0.25": 2.67, "x0.5": 5.32, "x1": 9.86, "x2": 20.1, "flat_same_size": 9.73}
+
+
+def loop_runs() -> dict:
+    """{folder: (size, rule, flat, seed, {K: score}, sweep)} of all finished runs of the loop study."""
+    found = {}
+    for path in sorted(PLACES.loop_dir.glob("*_s4[23]*/k_best.json")):
+        name = path.parent.name
+        head, _, rest = name.partition("_s4")
+        size, _, rule = head.rpartition("_")
+        found[name] = (size, rule, rest.endswith("_flat"), "4" + rest[0], k_scores(path.parent), np.load(path.parent / "k_sweep.npz"))
+    return found
+
+
+def loop() -> None:
+    """Figure and table of the loop study, once the main runs at 1x size are there."""
+    runs = loop_runs()
+    calls = {"poisson": 13.6, "uniform": 14.0}
+    (PLACES.out / "loop_rows.tex").write_text("\\multicolumn{6}{c}{\\pending{runs in progress}}\\\\\n")
+    if runs:
+        lines, last = [], None
+        for size, rule, flat, seed, score, _ in sorted(runs.values(), key=lambda r: (r[2], SIZES[r[0]], r[1], r[3])):  # one row per run
+            if last is not None and (size, flat) != last:
+                lines.append(r"\midrule")
+            last, fixed = (size, flat), rule.isdigit()
+            low = min(v for k, v in score.items() if 2 <= k <= 10) if not flat else None
+            best = "--" if flat else str(min(k for k, v in score.items() if 2 <= k <= 10 and v <= 1.005 * low))
+            shown = score[int(rule)] if fixed else low
+            million = 27.9 if flat and size == "x1" else SIZES[size]
+            lines.append(f"{million:.1f} & {'none (10 blocks)' if flat else 'fixed ' + rule if fixed else rule.capitalize()} & {seed} & {best} & {(2 * int(rule) + 2) if fixed else calls[rule]} & {shown:.3f}" + r"\\")
+        (PLACES.out / "loop_rows.tex").write_text("\n".join(lines) + "\n")
+    need = [r for r in runs.values() if r[0] == "x1" and not r[2] and r[3] == "42"]
+    if len(need) < 3:
+        print("loop figure: waiting for results")
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.6), constrained_layout=True)
+    colour = {"poisson": BLUE, "uniform": ORANGE, "4": AQUA, "2": YELLOW, "8": MAGENTA}
+    for _, rule, _, _, score, _ in sorted(need, key=lambda r: list(colour).index(r[1])):  # (a) one line per training rule
+        k = [x for x in score if x >= 2]
+        axes[0].plot(k, [score[x] for x in k], color=colour[rule], lw=1.6, marker="o", ms=3, label=f"fixed {rule}" if rule.isdigit() else rule.capitalize())
+    axes[0].set(xlabel="Passes K at test time", ylabel="Error / IFS-HRES", yscale="log", title="(a) Training rule")
+    axes[0].legend(frameon=False, fontsize=6.3, title="K in training", title_fontsize=6.3)
+    for size, rule, flat, seed, score, _ in runs.values():  # (b) one point per run
+        fixed = rule.isdigit()
+        y = score[int(rule)] if fixed else min(v for k, v in score.items() if 2 <= k <= 10)
+        axes[1].scatter(27.9 if flat and size == "x1" else SIZES[size], y, s=26, color=SOFT if flat else colour.get(rule, AQUA), marker="s" if flat else "o", edgecolors="white", linewidths=0.6, zorder=3)
+    axes[1].set(xlabel="Parameters (millions)", xscale="log", title="(b) Size")
+    for ax in axes:
+        ax.grid(color=GRID, lw=0.5)
+    fig.savefig(PLACES.out / "loop.pdf")
+
+
+def k_scores(folder: Path) -> dict:
+    """{K: score} from the saved errors: mean RMSE / IFS-HRES over the 19 variables at days 1, 3 and 5."""
+    sweep, reference = np.load(folder / "k_sweep.npz"), IFS_2020["hres_rmse"]
+    names, leads, kept = sweep["variables"].tolist(), sweep["leads"].tolist(), [v for v in reference if "wind_speed" not in v]
+    return {int(k): float(np.mean([[sweep["rmse"][i][leads.index(h)][names.index(v)] / reference[v][str(h)] for v in kept] for h in (24, 72, 120)]))
+            for i, k in enumerate(sweep["loops"])}
+
+
+def passes() -> None:
+    """Figure: the main model with other numbers of passes, before and after training at K = 4, and by lead time."""
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.5), constrained_layout=True)
+    for name, colour, label, at in (("after_k4", ORANGE, "after training at K = 4", (7.3, 2.45)), ("base_full", BLUE, "after training with random K", (4.6, 0.80))):  # one line per model
+        score = k_scores(PLACES.loop_dir / name)
+        axes[0].plot(list(score), list(score.values()), color=colour, lw=1.8, marker="o", ms=3.5)
+        axes[0].text(*at, label, fontsize=7)
+    axes[0].axhline(1, color=SOFT, lw=0.7, ls=(0, (4, 3)))
+    axes[0].text(12.2, 0.96, "IFS-HRES", fontsize=6.5, color=SOFT, ha="right", va="top")
+    axes[0].set(yscale="log", ylim=(0.72, 6), yticks=[1, 2, 3, 5], yticklabels=["1", "2", "3", "5"], xticks=[1, 2, 4, 6, 8, 10, 12], xlabel="Passes K at test time", ylabel="Error / IFS-HRES (log scale)", title="(a) Training at one K fixes the loop")
+    axes[0].minorticks_off()
+    sweep = np.load(PLACES.loop_dir / "base_full/k_sweep.npz")
+    names, leads, loops = sweep["variables"].tolist(), sweep["leads"].tolist(), sweep["loops"].tolist()
+    columns, keep = [names.index(v) for v in SCORED if "wind_speed" not in v], [i for i, k in enumerate(loops) if 2 <= k <= 10]
+    for day, shade in ((1, "#a9cbf3"), (3, "#5fa0eb"), (5, "#257de0"), (10, "#0c3a75")):  # one line per lead time
+        x = sweep["rmse"][:, leads.index(24 * day)][:, columns]
+        axes[1].plot([loops[i] for i in keep], ((x / x[loops.index(4)]).mean(1)[keep] - 1) * 100, color=shade, lw=1.8, marker="o", ms=3.5, label=f"day {day}")
+    axes[1].axhline(0, color=SOFT, lw=0.6)
+    axes[1].set(xticks=range(2, 11), xlabel="Passes K at test time", ylabel="RMSE compared with K = 4 (%)", title="(b) Random-K model by lead time")
+    axes[1].legend(frameon=False, fontsize=6.8)
+    for ax in axes:
+        ax.grid(color=GRID, lw=0.5)
+    fig.savefig(PLACES.out / "passes.pdf")
+
+
+def coastline(path: Path = COAST):
+    """Coastline points (longitude, latitude) from the Natural Earth 1:50m file, read without extra packages."""
+    import struct
+    if not path.exists():
+        raise FileNotFoundError(f"{path}: get ne_50m_coastline.zip from https://www.naturalearthdata.com/downloads/50m-physical-vectors/ and unpack it there")
+    raw, at = path.read_bytes(), 100
+    while at < len(raw):  # one record per line
+        length = struct.unpack(">i", raw[at + 4:at + 8])[0] * 2
+        parts, points = struct.unpack("<2i", raw[at + 44:at + 52])
+        begin = list(struct.unpack(f"<{parts}i", raw[at + 52:at + 52 + 4 * parts])) + [points]
+        xy = np.frombuffer(raw, "<f8", 2 * points, at + 52 + 4 * parts).reshape(-1, 2)
+        yield from (xy[a:b] for a, b in zip(begin[:-1], begin[1:]))
+        at += 8 + length
+
+
+def heatwave() -> None:
+    """Figure: Pacific Northwest, June 2021. Maps from five days before, and the land mean of the box by starting day."""
+    sys.path.insert(0, str(REPO / "experiments/heatwave"))
+    from run import EVENTS, box_weights
+    name = "pacific_northwest_2021"
+    if not (PLACES.heatwave_dir / f"{name}_loocas.npz").exists():
+        print("heatwave figure: waiting for results")
+        return
+    o, ours = np.load(PLACES.heatwave_dir / f"{name}_observed.npz"), np.load(PLACES.heatwave_dir / f"{name}_loocas.npz")["loocas"] - 273.15
+    ifs, era5, lat, lon = o["ifs"] - 273.15, o["era5"] - 273.15, o["lat"], o["lon"]
+    _, _, south, north, west, east = EVENTS[name]
+    fig = plt.figure(figsize=(6.5, 4.1), constrained_layout=True)
+    grid = fig.add_gridspec(2, 3, height_ratios=[1.15, 1])
+    ramp = LinearSegmentedColormap.from_list("t", ["#fff6ee", "#fbc9a9", "#f47230", "#b23f08", "#4f1a00"])
+    columns = np.nonzero((lon >= west % 360 - 8) & (lon <= east % 360 + 8))[0]
+    rows = np.nonzero((lat >= south - 4) & (lat <= north + 2))[0]
+    maps = {"ERA5": era5, "Loocas, 5 days before": ours[4].mean(0), "IFS-ENS, 5 days before": ifs[4].mean(0)}
+    axes = [fig.add_subplot(grid[0, i]) for i in range(3)]
+    for ax, (title, x) in zip(axes, maps.items()):  # one map each
+        im = ax.pcolormesh(lon[columns] - 360, lat[rows], x[np.ix_(columns, rows)].T, cmap=ramp, vmin=10, vmax=40, shading="nearest", rasterized=True)
+        for xy in coastline():
+            ax.plot(xy[:, 0], xy[:, 1], color=INK, lw=0.5)
+        ax.plot([west, east, east, west, west], [south, south, north, north, south], color=INK, lw=0.7, ls=(0, (4, 2)))
+        ax.set(xlim=(west - 7, east + 7), ylim=(south - 3, north + 1), title=title, xticks=[-130, -120, -110], yticks=[40, 50, 60])
+        ax.set_aspect(1 / np.cos(np.deg2rad(52)))
+        ax.spines[:].set_visible(True)
+    bar = fig.colorbar(im, ax=axes, shrink=0.8, aspect=18, pad=0.01)
+    bar.set_label("2 m temperature (°C)")
+    bar.outline.set_visible(False)
+    w, ax = box_weights(name, lat, lon, o["land"]), fig.add_subplot(grid[1, :])
+    truth = (era5 * w).sum()
+    for x, colour, shift, label in ((ours, BLUE, -0.16, "Loocas"), (ifs, ORANGE, 0.16, "IFS-ENS")):  # members as a box: 5-95% and middle half
+        mean, days = (x * w).sum((-2, -1)), np.arange(1, 11) + shift
+        q = np.quantile(mean, [0.05, 0.25, 0.5, 0.75, 0.95], axis=1)
+        ax.vlines(days, q[0], q[4], color=colour, lw=1.4)
+        ax.vlines(days, q[1], q[3], color=colour, lw=6, label=label)
+        ax.scatter(days, q[2], s=9, color="white", zorder=3)
+    ax.axhline(truth, color=INK, lw=1, ls=(0, (4, 3)))
+    ax.text(10.55, truth + 0.15, "ERA5", ha="left", fontsize=7)
+    ax.set(xlim=(10.6, 0.4), xticks=range(1, 11), xlabel="Start of the forecast (days before the peak)", ylabel="Land mean in the box (°C)")
+    ax.grid(axis="y", color=GRID, lw=0.5)
+    ax.legend(frameon=False, loc="lower right", fontsize=7)
+    fig.savefig(PLACES.out / "heatwave.pdf", dpi=300)
+
+
+def main() -> None:
+    """Command line, see the top of this file."""
+    parts, results = ["frontier", "ssr", "scorecard", "passes", "loop", "heatwave"], REPO / "experiments/other_eval/results"
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("parts", nargs="*", help=f"default: all of {' '.join(parts)}")
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--ref-dir", type=Path, default=REPO / "data/reference", help="from `loocas download reference`")
+    p.add_argument("--timing-dir", type=Path, default=results / "a100_80gb", help="output of other_eval/timing.py")
+    p.add_argument("--skill-dir", type=Path, default=results / "skill", help="output of other_eval/skill.py")
+    p.add_argument("--loop-dir", type=Path, default=REPO / "runs/loop", help="output of loop_ablation/")
+    p.add_argument("--heatwave-dir", type=Path, default=REPO / "runs/heatwave", help="output of heatwave/run.py")
+    p.parse_args(namespace=PLACES)
+    PLACES.out.mkdir(parents=True, exist_ok=True)
+    needs = {"frontier": PLACES.timing_dir, "ssr": official(), "scorecard": official(), "passes": PLACES.loop_dir / "after_k4/k_sweep.npz", "loop": PLACES.loop_dir,
+             "heatwave": PLACES.heatwave_dir}
+    for part in PLACES.parts or parts:  # one figure each
+        assert part in parts, f"unknown figure {part}"
+        if needs[part].exists():
+            globals()[part]()
+        else:
+            print(f"{part}: skipped, {needs[part]} does not exist")
+
+
+if __name__ == "__main__":
+    main()

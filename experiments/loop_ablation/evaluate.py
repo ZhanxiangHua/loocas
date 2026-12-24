@@ -6,7 +6,7 @@ Forecasts of 10 days (12 h steps to day 3, then 24 h) from the same starts for e
 rmse (K, lead, variable), power (K, lead, 2), and <run>/k_best.json. 2020 is not used.
 
 The rule for the best K was fixed before any run was scored: the smallest K from 2 to 10 whose score is at most 0.5% above the lowest one.
-Score: mean over the 23 WeatherBench variables and days 1, 3 and 5 of RMSE divided by the RMSE of IFS-HRES.
+Score: mean over 19 WeatherBench variables (wind speeds follow from U and V and are left out) and days 1, 3 and 5 of RMSE divided by the RMSE of IFS-HRES.
 """
 from __future__ import annotations
 

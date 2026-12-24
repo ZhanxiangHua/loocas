@@ -2,8 +2,8 @@
 
 **Question:** how do size, speed and skill of Loocas compare with other published models?
 
-**Result:** pilots work, the final timing runs on an A100 with 80 GB are not finished. The skill comes from the official 2020 scores of
-WeatherBench; for U-Cast and Stormer, which have none for the timed version, from our own runs (see Skill).
+**Result:** timed on an A100 with 80 GB; GenCast and the 2020 scores of U-Cast and Stormer are not finished. The skill comes from the official 2020 scores of
+WeatherBench; for U-Cast, Stormer and Sonny, which have none for the timed version, from our own runs (see Skill).
 
 ## What is compared
 
@@ -43,17 +43,17 @@ GenCast needs a GPU with 80 GB, GraphCast one with 40 GB or more.
 
 ## Skill
 
-`skill.py` runs U-Cast (deep ensemble: 50 members, 13, 13, 12 and 12 from its four networks) and Stormer (mean of the three step lengths) for
+`skill.py` runs U-Cast (deep ensemble: 50 members, 13, 13, 12 and 12 from its four networks) and Stormer and Sonny (mean of the three step lengths) for
 every 00 and 12 UTC start of 2020 and scores them as Loocas is scored: CRPS, RMSE, ACC, bias, MAE, activity and spread for 23 variables and 34
 regions, rank histograms and power spectra, one file per start. Its top lists the content of the files.
 
 ```bash
-python skill_inputs.py --weights $OTHER_MODELS                                                             # 7 GB, only for U-Cast
+python skill_inputs.py --weights $OTHER_MODELS                                                             # 7 GB, for U-Cast and Sonny
 python skill.py u_cast --weights $OTHER_MODELS --ref-dir ../../data/reference --out-dir results/skill --shard 0/4   # one per GPU: 0/4 to 3/4
 python skill.py u_cast --weights $OTHER_MODELS --ref-dir ../../data/reference --out-dir results/skill --finish      # joins them
 ```
 
-For Stormer add `--data-dir ../../data/era5 --compile`. Each model needs about 12 GPU hours on an A100, and U-Cast 130 GB of disk.
+For Sonny replace `u_cast` by `sonny`. For Stormer add `--data-dir ../../data/era5 --compile`. U-Cast and Stormer need about 12 GPU hours each on an A100, and U-Cast 130 GB of disk.
 
 ## Rules
 

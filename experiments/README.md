@@ -6,12 +6,17 @@ One folder per experiment, named after the question it answers.
 |:--|:--|
 | [`other_eval/`](other_eval) | speed and skill of other published models, compared with Loocas |
 | [`loop_ablation/`](loop_ablation) | how to choose the number of loop passes in training, by model size, and against networks without shared weights |
+| [`noise_ablation/`](noise_ablation) | which parts of the noise layer the ensemble needs |
 | [`heatwave/`](heatwave) | how early Loocas and IFS-ENS see the heatwaves of 2020 and 2021 |
+
+[`paper_figures/`](paper_figures) draws the figures of the paper from the results of these experiments.
+
+Quick test of all scripts, without a GPU or data: `python -m unittest tests.test_experiments`
 
 Rules for a new experiment:
 
 - Its `README.md` states the question, the command and the result.
 - It uses the code in `loocas/` and does not copy it. Where possible, it is only a set of changes to `configs/loocas.yaml`.
 - Choices are made on 2019, never on 2020.
-- Large outputs go to `results/`, which is not part of the repository.
+- Outputs go to `runs/` or `experiments/<name>/results/`, which are not part of the repository. No script contains a path of one machine.
 - Add a line to the table above.
