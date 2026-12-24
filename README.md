@@ -79,24 +79,31 @@ engine at every lead time we compared, and the spread-skill ratio by less than 0
 
 ## How it works
 
+![One forecast step, the noise layer, and the noise added at each pass](docs/design.png)
+
 ```
 state, last change, sunlight, orography
    │
-   ├─ stem and 2×2 patches ─► 8,192 tokens
+   ├─ input layers ─► 8,192 tokens (2×2 grid cells each)
    │
-   ├─ prelude ─► [ block A ─► block B ─► 3×3 stencil ─► + noise ─► norm ] × 4 ─► loop highway ─► coda
-   │                 same weights every time, plus small adapters
+   ├─ entry block A ─► [ block A ─► block B ─► local 3×3 ─► + noise ─► rescale ] × 4 ─► all passes ─► exit block B
+   │                      same weights every time, plus small adapters
    ▼
 decoder ─► change over the next 12 or 24 hours
 ```
 
 One call of the network is one forecast step: 12 hours up to day 3, then 24 hours. A 14-day forecast takes 17 steps.
 
-- **Shared weights.** Prelude and coda reuse the two blocks as well, so ten block calls share two sets of weights.
+- **Shared weights.** The entry block prepares the input for the loop, and the exit block reads the results of all passes. They reuse blocks A
+  and B, so ten block calls share two sets of weights.
+- **Local 3×3.** A small convolution that lets neighbouring points exchange information. The two blocks look at the whole globe.
 - **Noise inside the loop.** One small module acts at every pass. Its strength depends on the loop depth, the step length and the state of
   the atmosphere. Each step draws three independent fields of one spatial scale, and the loop depth decides how they are mixed.
 - **Training in stages.** Single steps with a random number of loops, then four loops, then forecasts of several days, then the ensemble with
   a loss made of CRPS, patches and waves. [configs/loocas.yaml](configs/loocas.yaml) has every setting.
+
+In the code, the input layers are called `stem`, the entry and exit blocks `prelude` and `coda`, the local 3×3 layer `stencil`, and the layer that
+reads all passes `loop_highway`. These names are part of the checkpoints and stay as they are.
 
 ## Reproduce
 

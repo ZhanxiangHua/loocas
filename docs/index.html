@@ -64,11 +64,15 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:10px;pa
 <h2>The idea: loop, don't stack</h2>
 <p>Most weather models stack many different layers. Loocas keeps two blocks and runs them again and again. Small adapters tell the blocks which pass they are in, so each pass can do a different job without a new set of weights.</p>
 <div class="card scroll">
-<svg viewBox="0 0 900 236" style="min-width:680px" role="img" aria-label="One forecast step: input, prelude, a loop of block A, block B, stencil and noise that runs four times, coda, output">
-<defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--ink2)"/></marker></defs>
-<g id="design"></g>
-</svg>
+<img src="design.png" width="1950" height="1287" style="display:block;width:100%;min-width:680px;height:auto;border-radius:6px" alt="How Loocas works. (a) One forecast step: the weather now passes the input layers, an entry block, a loop of two shared blocks that runs four times, an exit block and the decoder. (b) The noise layer multiplies a smooth random field, a member style, a learned strength and a gate that reads the weather. (c) The noise added at the four passes falls from 100 to 66, 39 and 22 percent.">
 </div>
+<p class="muted">Globes and curves come from a real forecast by the released model, started on 25 June 2021. Only the globe with independent noise is an illustration.</p>
+<p>One step, from left to right:</p>
+<ul>
+<li><b>Entry block:</b> prepares the input for the loop. It uses the weights of block A.</li>
+<li><b>Loop:</b> blocks A and B look at the whole globe at once. A small 3 × 3 layer then lets neighbouring points exchange information, and the noise layer makes the members differ.</li>
+<li><b>Exit block:</b> collects the results of all four passes for the decoder. It uses the weights of block B.</li>
+</ul>
 <div class="two">
 <div class="card"><h3>Noise inside the loop</h3><p>Random fields that are smooth on the sphere enter at every pass, through one shared module. Its strength depends on the pass, the step length and the state of the atmosphere. Different noise gives different ensemble members.</p></div>
 <div class="card"><h3>First one forecast, then many</h3><p>The network first learns to make a good single forecast. The ensemble is then trained from it with a loss that rewards both accuracy and a realistic spread.</p></div>
@@ -196,26 +200,6 @@ function sizes() {
   });
 }
 
-function design() {
-  const g = $("design");
-  const box = (x, y, w, h, title, note, fill) => { el(g, "rect", {x, y, width: w, height: h, rx: 8, fill, stroke: "var(--line)"}); el(g, "text", {x: x + w / 2, y: y + h / 2 - (note ? 3 : -4), "text-anchor": "middle", class: "strong"}, title); if (note) el(g, "text", {x: x + w / 2, y: y + h / 2 + 14, "text-anchor": "middle"}, note); };
-  const arrow = d => el(g, "path", {d, fill: "none", stroke: "var(--ink2)", "stroke-width": 1.5, "marker-end": "url(#arr)"});
-  el(g, "rect", {x: 256, y: 30, width: 412, height: 126, rx: 14, fill: "none", stroke: "var(--s1)", "stroke-width": 1.5});
-  el(g, "text", {x: 462, y: 20, "text-anchor": "middle", class: "strong"}, "Loop: 4 passes, same weights");
-  box(4, 62, 104, 58, "Weather now", "+ last change", "var(--mid)");
-  box(134, 62, 96, 58, "Prelude", "block A", "var(--soft)");
-  box(276, 62, 84, 58, "Block A", "", "var(--soft)");
-  box(380, 62, 84, 58, "Block B", "", "var(--soft)");
-  box(484, 62, 76, 58, "Stencil", "3 × 3", "var(--mid)");
-  box(580, 62, 70, 58, "+ Noise", "", "var(--mid)");
-  box(694, 62, 88, 58, "Coda", "block B", "var(--soft)");
-  box(808, 62, 88, 58, "Change", "12 or 24 h", "var(--mid)");
-  for (const [a, b] of [[108, 134], [230, 276], [360, 380], [464, 484], [560, 580], [650, 694], [782, 808]]) arrow(`M${a} 91H${b - 1}`);   // left to right
-  arrow("M615 120V142H318V121");
-  arrow("M852 120V196H56V121");
-  el(g, "text", {x: 454, y: 214, "text-anchor": "middle"}, "The new state starts the next forecast step. Blue boxes share two sets of weights.");
-}
-
 function headline() {
   const wins = (part, other, day) => { const a = RESULTS[part].Loocas[day - 1], b = RESULTS[part][other][day - 1]; let n = 0, all = 0; a.forEach((x, i) => { if (x !== null && b[i] !== null) { all++; n += x < b[i]; } }); return `${n} of ${all}`; };
   $("headline").textContent = `Compared with IFS-ENS, the ensemble of the European weather centre, Loocas has the lower error on ${wins("crps", "IFS-ENS", 3)} variables at day 3 and ${wins("crps", "IFS-ENS", 10)} at day 10 (CRPS, 2020). Larger machine learning ensembles such as GenCast and Sonny-ENS are more accurate; the charts below show by how much.`;
@@ -223,7 +207,7 @@ function headline() {
 
 $("variable").innerHTML = '<option value="-1">Mean of all</option>' + RESULTS.variables.map((v, i) => `<option value="${i}">${v}</option>`).join("");
 $("variable").onchange = draw;
-headline(); design(); sizes(); scorecard(); draw();
+headline(); sizes(); scorecard(); draw();
 </script>
 </body>
 </html>
