@@ -2,7 +2,8 @@
 
     python -m loocas.evaluation.compare --ours results/ensemble/loocas_vs_era5_240x121_2020.nc --ref-dir data/reference --models ens gencast
 
-For every model: on how many of the 23 variables we are better, and by how much on average, at days 1, 3, 5, 7, 10 and 14.
+For every model: on how many of 19 variables we are better, and by how much on average, at days 1, 3, 5, 7, 10 and 14.
+Wind speeds are left out, because they follow from the two wind components. The score files contain them.
 """
 from __future__ import annotations
 
@@ -12,8 +13,9 @@ from typing import Optional
 
 import numpy as np
 
-from loocas.evaluation.grid import LEVELS, SURFACE, UPPER
+from loocas.evaluation.grid import LEVELS, SCORED, SURFACE, UPPER
 
+COUNTED = [i for i, v in enumerate(SCORED) if "wind_speed" not in v]  # positions of the 19 compared variables
 LOWER_IS_BETTER = {"crps": True, "mean_rmse": True, "rmse": True, "acc": False}
 
 
@@ -57,6 +59,7 @@ def main() -> None:
                 x, y = scores(ours, metric, d, a.region), scores(theirs, metric, d, a.region)
                 if y is None and metric == "mean_rmse":  # scores of an ensemble mean may be stored as plain RMSE
                     y = scores(theirs, "rmse", d, a.region)
+                x, y = (None if z is None else z[COUNTED] for z in (x, y))
                 both = np.isfinite(x) & np.isfinite(y) if x is not None and y is not None else np.zeros(1, bool)
                 if not both.any():
                     cells.append(f"{'-':>15s}")

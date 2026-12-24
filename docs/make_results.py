@@ -14,7 +14,7 @@ from typing import Dict, List
 import numpy as np
 import xarray as xr
 
-from loocas.evaluation.compare import scores
+from loocas.evaluation.compare import COUNTED, scores
 from loocas.evaluation.grid import SCORED
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,10 +26,10 @@ SINGLE = {"IFS-HRES": "hres", "IFS-ENS mean": "ens_mean", "GraphCast": "graphcas
 
 
 def read(path: Path, metric: str) -> np.ndarray:
-    """(14 days, 23 variables), nan where a score is missing."""
+    """(14 days, 19 variables without wind speeds), nan where a score is missing."""
     with xr.open_dataset(path, decode_timedelta=True) as ds:
         rows = [scores(ds, metric, day) for day in DAYS]
-    return np.stack([np.full(len(SCORED), np.nan) if r is None else r for r in rows])
+    return np.stack([np.full(len(SCORED), np.nan) if r is None else r for r in rows])[:, COUNTED]
 
 
 def as_json(x: np.ndarray) -> list:
@@ -72,7 +72,7 @@ def main() -> None:
     ensemble = section(ensemble_file, ENSEMBLES, "crps", a.ref_dir)
     single = section(single_file, SINGLE, "rmse", a.ref_dir)
     spread = {"Loocas": read(ensemble_file, "unbiased_spread_skill"), "IFS-ENS": 1 / read(a.ref_dir / "scores/ens_vs_era5_240x121_2020.nc", "unbiased_spread_skill")}  # the official files store error / spread
-    data = {"variables": SCORED, "days": DAYS, **{k: {name: as_json(x) for name, x in part.items()} for k, part in (("crps", ensemble), ("rmse", single), ("spread", spread))}}
+    data = {"variables": [SCORED[i] for i in COUNTED], "days": DAYS, **{k: {name: as_json(x) for name, x in part.items()} for k, part in (("crps", ensemble), ("rmse", single), ("spread", spread))}}
     (ROOT / "docs/results.js").write_text("// written by docs/make_results.py\nconst RESULTS = " + json.dumps(data, separators=(",", ":")) + ";\n")
 
     text = ["Ensemble, 50 members, CRPS:", "", *table(ensemble, "Loocas is better than"), "", "Single forecast, RMSE:", "", *table(single, "Loocas is better than")]

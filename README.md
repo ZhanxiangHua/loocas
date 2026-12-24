@@ -31,7 +31,7 @@ The last command downloads the starting states (no account needed) and writes me
 
 ## Results
 
-ERA5 as truth, year 2020, 732 starts (00 and 12 UTC), WeatherBench grid of 240 × 121 points, 23 variables. The other scores are the official
+ERA5 as truth, year 2020, 732 starts (00 and 12 UTC), WeatherBench grid of 240 × 121 points, 19 variables (wind speeds are not counted, because they follow from the wind components). The other scores are the official
 WeatherBench files. Each cell shows on how many variables Loocas has the smaller error, and in brackets the mean difference of the error
 (negative means that Loocas is better).
 
@@ -40,20 +40,20 @@ Ensemble, 50 members, CRPS:
 
 | Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
 |:--|--:|--:|--:|--:|--:|--:|
-| IFS-ENS | 10 of 23 (-0.4%) | 15 of 23 (-1.6%) | 15 of 23 (-1.3%) | 20 of 23 (-1.5%) | 23 of 23 (-1.4%) | 22 of 23 (-1.0%) |
-| GenCast | 0 of 23 (+21.7%) | 0 of 23 (+9.5%) | 0 of 23 (+7.1%) | 0 of 23 (+4.8%) | 0 of 23 (+2.5%) | 0 of 23 (+1.5%) |
-| NeuralGCM-ENS | 4 of 18 (+3.7%) | 0 of 18 (+5.2%) | 0 of 18 (+5.5%) | 0 of 18 (+3.9%) | 0 of 18 (+2.1%) | 0 of 18 (+0.8%) |
-| Sonny-ENS | 0 of 23 (+9.5%) | 0 of 23 (+7.0%) | 0 of 23 (+6.0%) | 0 of 23 (+4.4%) | 1 of 23 (+2.4%) | 3 of 23 (+0.9%) |
+| IFS-ENS | 10 of 19 (-2.0%) | 14 of 19 (-2.2%) | 13 of 19 (-1.5%) | 16 of 19 (-1.6%) | 19 of 19 (-1.5%) | 19 of 19 (-1.1%) |
+| GenCast | 0 of 19 (+20.9%) | 0 of 19 (+9.4%) | 0 of 19 (+7.3%) | 0 of 19 (+4.9%) | 0 of 19 (+2.6%) | 0 of 19 (+1.5%) |
+| NeuralGCM-ENS | 4 of 15 (+3.5%) | 0 of 15 (+5.3%) | 0 of 15 (+5.6%) | 0 of 15 (+4.1%) | 0 of 15 (+2.2%) | 0 of 15 (+0.9%) |
+| Sonny-ENS | 0 of 19 (+9.6%) | 0 of 19 (+7.2%) | 0 of 19 (+6.3%) | 0 of 19 (+4.7%) | 1 of 19 (+2.5%) | 2 of 19 (+1.0%) |
 
 Single forecast, RMSE:
 
 | Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
 |:--|--:|--:|--:|--:|--:|--:|
-| IFS-HRES | 15 of 23 (-3.2%) | 21 of 23 (-6.3%) | 23 of 23 (-9.8%) | 23 of 23 (-14.0%) | 23 of 23 (-17.5%) | – |
-| IFS-ENS mean | 10 of 23 (+2.0%) | 6 of 23 (+2.3%) | 3 of 23 (+4.2%) | 1 of 23 (+5.4%) | 0 of 23 (+7.5%) | 0 of 23 (+9.8%) |
-| GraphCast | 0 of 23 (+24.5%) | 0 of 23 (+11.3%) | 0 of 23 (+4.8%) | 22 of 23 (-2.2%) | 23 of 23 (-8.8%) | – |
-| Pangu-Weather | 3 of 23 (+9.7%) | 3 of 23 (+2.9%) | 22 of 23 (-3.1%) | 23 of 23 (-9.2%) | 23 of 23 (-14.7%) | – |
-| Stormer | 4 of 23 (+7.6%) | 0 of 23 (+4.5%) | 2 of 23 (+2.5%) | 8 of 23 (+0.5%) | 11 of 23 (-0.7%) | 9 of 23 (-0.3%) |
+| IFS-HRES | 15 of 19 (-4.8%) | 17 of 19 (-6.8%) | 19 of 19 (-10.3%) | 19 of 19 (-14.8%) | 19 of 19 (-18.8%) | – |
+| IFS-ENS mean | 10 of 19 (-0.1%) | 6 of 19 (+1.1%) | 3 of 19 (+2.9%) | 1 of 19 (+3.8%) | 0 of 19 (+5.5%) | 0 of 19 (+7.3%) |
+| GraphCast | 0 of 19 (+23.8%) | 0 of 19 (+11.5%) | 0 of 19 (+4.9%) | 18 of 19 (-2.4%) | 19 of 19 (-9.6%) | – |
+| Pangu-Weather | 3 of 19 (+8.8%) | 3 of 19 (+2.5%) | 19 of 19 (-3.6%) | 19 of 19 (-10.0%) | 19 of 19 (-16.0%) | – |
+| Stormer | 4 of 19 (+7.2%) | 0 of 19 (+4.6%) | 1 of 19 (+2.9%) | 4 of 19 (+1.2%) | 7 of 19 (+0.5%) | 5 of 19 (+1.9%) |
 <!-- /RESULTS -->
 
 ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was used once. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.

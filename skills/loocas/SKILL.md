@@ -96,7 +96,7 @@ uv run loocas evaluate --checkpoint checkpoints/loocas-ensemble.safetensors --me
 - The published numbers use all starts and the standard engine.
 - Several GPUs: `uv run torchrun --standalone --nproc_per_node=4 -m loocas evaluate ...`.
 - It continues after an interruption. If memory runs out, lower `--chunk` (members per batch).
-- Protocol: 00 and 12 UTC starts, ERA5 as truth, 240 × 121 grid, cubic interpolation from our grid, fair CRPS, 23 variables.
+- Protocol: 00 and 12 UTC starts, ERA5 as truth, 240 × 121 grid, cubic interpolation from our grid, fair CRPS, 19 variables in the tables (the score files also hold four wind speeds).
 
 ## Train
 
