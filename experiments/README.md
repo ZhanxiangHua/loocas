@@ -4,7 +4,7 @@ One folder per experiment, named after the question it answers. Only `other_eval
 
 | Folder | Content |
 |:--|:--|
-| [`other_eval/`](other_eval) | other published models, scored in the same way as Loocas |
+| [`other_eval/`](other_eval) | speed and skill of other published models, compared with Loocas |
 
 Rules for a new experiment:
 

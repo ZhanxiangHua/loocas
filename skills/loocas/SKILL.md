@@ -67,6 +67,21 @@ uv run loocas compare --ours scores/loocas_ens_vs_era5_240x121_2020.nc --ref-dir
 
 `ens` is IFS-ENS and `hres` is IFS-HRES. A ratio below 1 means that our error is smaller. Without `--models`, every official file is listed.
 
+## Time other models on the user's GPU
+
+`experiments/other_eval/` times Loocas, Sonny, Stormer, U-Cast, Pangu-Weather, FuXi, ArchesWeather(Gen), GraphCast and GenCast in the same
+way. Its `README.md` has the table of models, the rules and the licences; read it first.
+
+1. Ask which models. Sizes: Sonny 0.1 GB, Pangu 1.2, GenCast 1.3, GraphCast 3.0, ArchesWeather and ArchesWeatherGen 3.3, Stormer 5.6,
+   FuXi 6.3, U-Cast 7.2. Ask before more than 10 GB. The files go to a folder outside the repository.
+2. `bash fetch.sh FOLDER <names>`.
+3. Build only the environments needed: `envs/torch` (Loocas, Sonny, Stormer, U-Cast), `envs/onnx` (Pangu, FuXi), `envs/arches`
+   (ArchesWeather, ArchesWeatherGen), `envs/jax` (GraphCast, GenCast).
+4. `python timing.py <file in models/> --weights FOLDER --out results/<gpu>/<name>.json`, for PyTorch models also with `--compile`.
+
+GenCast needs 80 GB of GPU memory, GraphCast about 40. On a cluster, unset `LD_LIBRARY_PATH` first: the environments bring their own CUDA
+libraries. The runs use random inputs, so they say nothing about skill; for skill use `loocas compare`.
+
 ## Evaluate
 
 ```bash

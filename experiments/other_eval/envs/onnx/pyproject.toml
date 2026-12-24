@@ -1,0 +1,9 @@
+# Pangu-Weather, FuXi
+[project]
+name = "other-eval-onnx"
+version = "0"
+requires-python = ">=3.11,<3.13"
+dependencies = ["onnxruntime-gpu[cuda,cudnn]>=1.21,<1.27", "onnx", "numpy<2.3"]
+
+[tool.uv]
+package = false

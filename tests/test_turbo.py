@@ -35,15 +35,19 @@ class TestTurbo(unittest.TestCase):
         torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
         cls.model, cls.norm, cls.observed = random_model("cuda:0")
 
-    def compare(self, members, steps, limit, **options):
+    def compare(self, members, steps, limit, starts=1, **options):
         """Largest difference in standard deviations between the engine and the plain model in float32."""
         from loocas.inference.turbo.engine import TurboEngine
         seeded = lambda: torch.Generator(self.norm.mean.device).manual_seed(1)
         engine = TurboEngine(self.model, self.norm, **options)
-        fast = engine.run(self.observed, T0.to(self.norm.mean.device), steps, members, seeded())
+        generator = torch.Generator(self.norm.mean.device).manual_seed(2)
+        noise = [torch.randn(starts, 69, 1, 1, device=self.norm.mean.device, generator=generator) for _ in self.observed]
+        observed = {h: x + 0.1 * self.norm.std * n for (h, x), n in zip(self.observed.items(), noise)} if starts > 1 else self.observed
+        t0 = T0.to(self.norm.mean.device)
+        fast = engine.run(observed, t0, steps, members, seeded())
         with torch.no_grad():
             with unittest.mock.patch("torch.amp.autocast", lambda *a, **k: torch.autocast("cuda", enabled=False)):
-                plain = [(lead, x) for lead, x, _ in rollout(self.model, self.norm, self.observed, T0.to(self.norm.mean.device), steps, members, generator=seeded())]
+                plain = [(lead, x) for lead, x, _ in rollout(self.model, self.norm, observed, t0.expand(starts), steps, members, generator=seeded())]
         for (lead, x), (lead2, y) in zip(plain, fast, strict=True):  # every lead time
             error = float(((x - y) / self.norm.std).abs().max())
             print(f"members {members} lead {lead} h {options}: {error:.1e}")
@@ -61,6 +65,10 @@ class TestTurbo(unittest.TestCase):
         # without noise, then an even and an odd number of members
         for members in (0, 2, 5):
             self.compare(members, [(12, 12), (12, 24), (24, 48)], 0.5)
+
+    def test_batch(self):
+        """Several perturbed initial states in one deterministic batch."""
+        self.compare(0, [(12, 12), (12, 24), (24, 48)], 0.5, starts=3)
 
     @unittest.skipUnless(torch.cuda.device_count() > 1, "needs two GPUs")
     def test_second_gpu(self):

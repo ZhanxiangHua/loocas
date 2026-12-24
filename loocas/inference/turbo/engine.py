@@ -415,9 +415,12 @@ class TurboEngine:
     @torch.no_grad()
     def run(self, observed: Mapping[int, torch.Tensor], t0_hours: torch.Tensor, steps: Sequence[Tuple[int, int]], members: int = 0,
             generator: Optional[torch.Generator] = None) -> Iterator[Tuple[int, torch.Tensor]]:
-        """Yield (lead time in hours, physical states (members, 69, H, W)) for one start time. Arguments as in `rollout`."""
+        """Yield (lead time in hours, physical states (members, 69, H, W)) for one start time. Arguments as in `rollout`.
+
+        With members=0, `observed` may hold several states (B, 69, H, W) for the same start time, such as perturbed initial states.
+        """
         with torch.amp.autocast("cuda", enabled=False):
-            history = {h: observed[h].permute(0, 2, 3, 1).expand(max(1, members), -1, -1, -1).contiguous() for h in past_hours(steps)}
+            history = {h: observed[h].permute(0, 2, 3, 1).expand(members or observed[h].shape[0], -1, -1, -1).contiguous() for h in past_hours(steps)}
             sun, now = self.sun(t0_hours, steps, self.steps[12]), 0
             for i, (dt, lead) in enumerate(steps):  # one call per forecast step
                 noise = self._noise(members, generator) if members else []

@@ -13,3 +13,6 @@ dist/
 *.npy
 .DS_Store
 !/scores/*.nc
+
+# timings of other models are small and belong to the repository, their environments do not
+/experiments/other_eval/envs/*/.venv/

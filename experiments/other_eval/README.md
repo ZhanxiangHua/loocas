@@ -1,8 +1,71 @@
-# Evaluation of other models
+# Other models: speed and skill
 
-Scripts that run other published models through the same evaluation as Loocas will go here, one folder per model. Nothing is here yet.
+**Question:** how do size, speed and skill of Loocas compare with other published models?
 
-Every script should use `loocas.evaluation` for the scores, so that all models share start times, truth, grid and regions. Each folder
-states the source of the weights, the forecast steps and how the model's grid was converted to 240 × 121.
+**Result:** pilots work, the final timing runs on an A100 with 80 GB are not finished. The skill comes from `loocas compare` with the official 2020 scores of WeatherBench.
 
-The official scores of many models are already available: `loocas download reference` fetches them, `loocas compare` prints a table.
+## What is compared
+
+| Model | File in `models/` | Networks | Calls to day 10 | Grid | Environment |
+|:--|:--|--:|--:|:--|:--|
+| Loocas, deterministic | `loocas_deterministic`, `loocas_deterministic_turbo` | 1 | 13 | 1.4° | `torch` |
+| Pangu-Weather, 24 h network | `pangu` | 1 | 10 | 0.25° | `onnx` |
+| GraphCast, 37 levels | `graphcast` | 1 | 40 | 0.25° | `jax` |
+| FuXi, short and medium | `fuxi` | 2 | 40 | 0.25° | `onnx` |
+| Stormer, mean of 6, 12 and 24 h steps | `stormer` | 1 | 70 | 1.4° | `torch` |
+| ArchesWeather-Mx4 | `archesweather` | 4 | 40 | 1.5° | `arches` |
+| Sonny, mean of 6, 12 and 24 h steps | `sonny` | 1 | 70 | 1.5° | `torch` |
+| **Ensembles, per member** | | | | | |
+| Loocas, ensemble | `loocas_ensemble`, `loocas_ensemble_turbo` | 1 | 13 | 1.4° | `torch` |
+| GenCast | `gencast` | 1 | 780 | 0.25° | `jax` |
+| ArchesWeatherGen | `archesweathergen` | 5 | 290 | 1.5° | `arches` |
+| U-Cast, one network | `u_cast` | 1 | 20 | 1.5° | `torch` |
+
+Not included: Sonny-ENS, because its weights for weather forecasts are not published, and NeuralGCM, because it is a hybrid with a
+numerical dynamical core. Both have better CRPS than Loocas, and NeuralGCM-ENS has a similar number of parameters. Say so next to any
+figure made from this table.
+
+## Run
+
+```bash
+export OTHER_MODELS=/path/outside/this/repository
+bash fetch.sh $OTHER_MODELS sonny u-cast stormer pangu fuxi arches graphcast gencast    # about 31 GB, or name only some
+cd envs/torch && UV_PROJECT_ENVIRONMENT=$OTHER_MODELS/envs/torch uv sync && cd ../..     # the same for onnx, arches and jax
+$OTHER_MODELS/envs/torch/bin/python timing.py sonny --weights $OTHER_MODELS --out results/a100/sonny.json
+$OTHER_MODELS/envs/torch/bin/python timing.py sonny --weights $OTHER_MODELS --compile --out results/a100/sonny_compile.json
+```
+
+There is one environment per software family because the models need different versions of PyTorch, JAX and ONNX Runtime. All of them
+bring their own CUDA 12 libraries. Unset `LD_LIBRARY_PATH`, so that libraries from cluster modules do not mix with them.
+
+GenCast needs a GPU with 80 GB, GraphCast one with 40 GB or more.
+
+## Rules
+
+- One forecast of 10 days, inputs already on the GPU, clock stopped when the last state is ready. All networks and all averaged forecasts
+  of a model count. Loading, compiling and writing files do not.
+- Both panels show the time for 50 forecasts of 10 days on one GPU (`seconds_50_members`): 50 members of an ensemble model, or 50 starts or
+  perturbed initial states of a deterministic model. Each model runs at its fastest batch size among 1, 2, 5, 10, 25 and 50, one batch after
+  the other. The search stops when a larger batch gains less than 3% or does not fit. Pangu-Weather and FuXi are released with a fixed batch
+  size of one. The time of one batch is measured and multiplied by the number of batches.
+- Both axes are log10. The table also gives the time per step and member (`ms_per_step`) and the step length. A step moves the state forward
+  once and includes all networks and denoising calls.
+- PyTorch models: the faster of the released and the compiled version counts.
+- Median of several forecasts after warm-up, on the same GPU type for all models, with nothing else running on it.
+- 16-bit precision for every model whose authors trained or released it that way: all except Pangu-Weather and GenCast.
+  PyTorch models are timed as released and with `torch.compile`; JAX always compiles; ONNX Runtime
+  optimises by itself.
+- Inputs are random numbers with realistic size. This is only for speed: no skill may be computed from these runs.
+- Speed and skill must belong to the same version of a model. The official Stormer scores probably use the mean of 32 step sequences, not
+  the 3 timed here (its file does not say).
+
+## Add a model
+
+Write `models/<name>.py` with `load(weights, device, compiled)`, see the top of `timing.py`, add its download to `fetch.sh`, pin its
+packages in an existing or new folder in `envs/`, and add a line to the table.
+
+## Licences of the weights
+
+Nothing from other models is copied into this repository. Pangu-Weather: CC BY-NC-SA 4.0. FuXi: the sources contradict each other
+(CC BY-NC-SA or CC BY), so treat it as non-commercial. GraphCast, GenCast: CC BY 4.0. Sonny: Apache 2.0. Stormer code: MIT. U-Cast code:
+Apache 2.0. ArchesWeather code: BSD 3-Clause. Read the current terms at each source before use.

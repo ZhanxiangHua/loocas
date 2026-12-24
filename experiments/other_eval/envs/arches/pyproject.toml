@@ -1,0 +1,18 @@
+# ArchesWeather, ArchesWeatherGen (they need a newer PyTorch than Loocas; cu126 works with older NVIDIA drivers)
+[project]
+name = "other-eval-arches"
+version = "0"
+requires-python = ">=3.11,<3.13"
+dependencies = ["geoarches @ git+https://github.com/INRIA/geoarches@b2bdb0766749aa484c422da134e9b77827026ded", "torch>=2.13,<2.15", "torchvision"]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "cu126" }
+torchvision = { index = "cu126" }

@@ -1,0 +1,9 @@
+# GraphCast, GenCast
+[project]
+name = "other-eval-jax"
+version = "0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["weathernext @ git+https://github.com/google-deepmind/weathernext@fc3087ec614e1194878745205283b46a1ce50430", "jax[cuda12]>=0.6,<0.10"]
+
+[tool.uv]
+package = false
