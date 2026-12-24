@@ -50,8 +50,11 @@ GenCast needs a GPU with 80 GB, GraphCast one with 40 GB or more.
   size of one. The time of one batch is measured and multiplied by the number of batches.
 - Both axes are log10. The table also gives the time per step and member (`ms_per_step`) and the step length. A step moves the state forward
   once and includes all networks and denoising calls.
-- The figure shows PyTorch models with `torch.compile`. Only U-Cast's own script offers it; for the others it is a plain
-  `torch.compile` around the network, without changes to make their code compile better. The table also gives the times without it.
+- The figure shows PyTorch models with `torch.compile`; the table also gives the times of the original code. Only U-Cast's own script offers
+  compilation. For Sonny and Stormer a plain `torch.compile` fails or is slower than the original code, so we changed their input layer for the
+  compiled version (`make_compilable` in `models/_torch.py`). In float32 the
+  10-day forecasts of both versions agree to 1e-5 of the spread of each field; in 16 bit they differ by rounding, about 1e-2, as much as
+  16 and 32 bit differ in the original code.
 - Median of several forecasts after warm-up, on the same GPU type for all models, with nothing else running on it.
 - 16-bit precision for every model whose authors trained or released it that way: all except Pangu-Weather and GenCast.
   The inference scripts of Stormer and ArchesWeather do not set it, their training settings do. In 32 bit both are slower, Stormer 6 times.

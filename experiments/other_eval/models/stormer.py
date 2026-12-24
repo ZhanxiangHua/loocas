@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from models._torch import info, load_tensors, plain_xformers
+from models._torch import info, load_tensors, make_compilable, plain_xformers
 
 
 def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
@@ -42,6 +42,8 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
         with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):
             return combine(*args, **kwargs)
     model.embedding.channel_agg.forward = combine_variables
+    if compiled:
+        make_compilable(model)
     network = torch.compile(model) if compiled else model
     start = mean + 0.1 * std * torch.randn(1, 69, 128, 256, device=device)
 

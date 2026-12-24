@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from models._torch import info, plain_xformers
+from models._torch import info, make_compilable, plain_xformers
 
 
 def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
@@ -34,6 +34,8 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
         z = np.load(released / f"normalization/{name}.npz")
         return torch.tensor(np.concatenate([z[v] for v in names]).astype("float32"), device=device).view(1, -1, 1, 1)
     mean, std, change = constant("normalize_mean"), constant("normalize_std"), {h: constant(f"normalize_diff_std_{h}") for h in intervals}
+    if compiled:
+        make_compilable(model)
     network, start = torch.compile(model) if compiled else model, mean + 0.1 * std * torch.randn(1, 69, 120, 240, device=device)
 
     @torch.no_grad()
