@@ -26,7 +26,7 @@ from loocas.data.datasets import RolloutWindows, spread_starts
 from loocas.data.stats import Normalizer
 from loocas.data.store import ERA5Store
 from loocas.model.checkpoint import load_model
-from loocas.training.validate import NAMES, forecast_scores, relative_to_ifs
+from loocas.training.validate import IFS_2020, NAMES, forecast_scores, relative_to_ifs
 from train import Network
 
 
@@ -64,12 +64,13 @@ def main() -> None:
     store, steps, out = ERA5Store(a.data_dir, [VALIDATION_YEAR - 1, VALIDATION_YEAR]), steps_to(240), a.out or a.run
     data = RolloutWindows(store, 240, spread_starts(store, VALIDATION_YEAR, a.starts, 240))
     loops, rmse, power, table = [model.config.loops] if flat else a.loops, [], [], {}
+    scored = [i for i, v in enumerate(IFS_2020["hres_rmse"]) if "wind_speed" not in v]  # 19 variables: wind speeds follow from U and V
     for k in loops:  # the same forecasts with every K
         model.config = dataclasses.replace(model.config, loops=k)
         scores = forecast_scores(model, norm, data, steps, 0, rank, world)
         rmse.append(torch.stack([scores[h]["rmse"] for _, h in steps]).cpu().numpy())
         power.append(torch.stack([scores[h]["power"] for _, h in steps]).cpu().numpy())
-        table[k] = float(relative_to_ifs(scores, [24, 72, 120], 0).mean())
+        table[k] = float(relative_to_ifs(scores, [24, 72, 120], 0)[:, scored].mean())
         if rank == 0:
             print(f"K {k:2d}: score {table[k]:.4f}, Z500 day 1 {scores[24]['rmse'][NAMES.index('geopotential_500')]:.1f}, "
                   f"day 5 {scores[120]['rmse'][NAMES.index('geopotential_500')]:.1f}, day 10 {scores[240]['rmse'][NAMES.index('geopotential_500')]:.1f}", flush=True)
