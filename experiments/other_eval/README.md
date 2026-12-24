@@ -50,7 +50,8 @@ GenCast needs a GPU with 80 GB, GraphCast one with 40 GB or more.
   size of one. The time of one batch is measured and multiplied by the number of batches.
 - Both axes are log10. The table also gives the time per step and member (`ms_per_step`) and the step length. A step moves the state forward
   once and includes all networks and denoising calls.
-- PyTorch models: the faster of the released and the compiled version counts.
+- The figure shows PyTorch models with `torch.compile`. Only U-Cast's own script offers it; for the others it is a plain
+  `torch.compile` around the network, without changes to make their code compile better. The table also gives the times without it.
 - Median of several forecasts after warm-up, on the same GPU type for all models, with nothing else running on it.
 - 16-bit precision for every model whose authors trained or released it that way: all except Pangu-Weather and GenCast.
   PyTorch models are timed as released and with `torch.compile`; JAX always compiles; ONNX Runtime

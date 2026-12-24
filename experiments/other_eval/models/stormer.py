@@ -34,7 +34,7 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
         z = np.load(repo / f"normalization_constants/{name}.npz")
         return torch.tensor(np.concatenate([z[v] for v in names]).astype("float32"), device=device).view(1, -1, 1, 1)
     mean, std, change = constant("normalize_mean"), constant("normalize_std"), {h: constant(f"normalize_diff_std_{h}") for h in intervals}
-    # PyTorch's fast attention cannot take the 8192 small attention problems per state that combine the variables
+    # needed to run at all in 16 bit: PyTorch's fast attention cannot take the 8192 small attention problems that combine the variables
     combine = model.embedding.channel_agg.forward
 
     def combine_variables(*args, **kwargs):
@@ -42,9 +42,7 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
         with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):
             return combine(*args, **kwargs)
     model.embedding.channel_agg.forward = combine_variables
-    if compiled:
-        for block in model.blocks:  # the transformer blocks do most of the work
-            block.compile()
+    network = torch.compile(model) if compiled else model
     start = mean + 0.1 * std * torch.randn(1, 69, 128, 256, device=device)
 
     @torch.no_grad()
@@ -55,7 +53,7 @@ def load(weights: Path, device: str, compiled: bool, intervals=(6, 12, 24)):
             x, days, length = start.expand(members, -1, -1, -1), [], torch.full((members,), hours / 10, device=device)
             for step in range(1, 240 // hours + 1):
                 with torch.autocast("cuda", dtype=torch.float16):
-                    y = model((x - mean) / std, names, length)
+                    y = network((x - mean) / std, names, length)
                 x = x + y.float() * change[hours]
                 if step * hours % 24 == 0:
                     days.append(x)
