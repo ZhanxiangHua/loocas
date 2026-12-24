@@ -9,6 +9,8 @@ and turns the single forecast into an ensemble.
 - **Small:** 9.9M parameters, 40 MB per checkpoint. The weights are part of this repository.
 - **Ensemble and single forecasts** to 14 days, 69 variables, 1.4° grid.
 - **Training cost:** about 170 A100 GPU-hours for the ensemble model, all stages included.
+- **Skill:** on average about level with IFS-ENS, the ensemble of the European weather centre, and slightly better from day 3 on (CRPS, 2020).
+  Larger machine learning ensembles such as GenCast are more accurate.
 - **Open:** data preparation, training, evaluation and a fast inference engine.
 
 ## Quick start
@@ -34,10 +36,27 @@ WeatherBench files. Each cell shows on how many variables Loocas has the smaller
 (negative means that Loocas is better).
 
 <!-- RESULTS -->
-The 2020 ensemble evaluation is still running. `docs/make_results.py` fills in this part and the charts of the project page.
+Ensemble, 50 members, CRPS:
+
+| Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
+|:--|--:|--:|--:|--:|--:|--:|
+| IFS-ENS | 10 of 23 (-0.4%) | 15 of 23 (-1.6%) | 15 of 23 (-1.3%) | 20 of 23 (-1.5%) | 23 of 23 (-1.4%) | 22 of 23 (-1.0%) |
+| GenCast | 0 of 23 (+21.7%) | 0 of 23 (+9.5%) | 0 of 23 (+7.1%) | 0 of 23 (+4.8%) | 0 of 23 (+2.5%) | 0 of 23 (+1.5%) |
+| NeuralGCM-ENS | 4 of 18 (+3.7%) | 0 of 18 (+5.2%) | 0 of 18 (+5.5%) | 0 of 18 (+3.9%) | 0 of 18 (+2.1%) | 0 of 18 (+0.8%) |
+| Sonny-ENS | 0 of 23 (+9.5%) | 0 of 23 (+7.0%) | 0 of 23 (+6.0%) | 0 of 23 (+4.4%) | 1 of 23 (+2.4%) | 3 of 23 (+0.9%) |
+
+Single forecast, RMSE:
+
+| Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
+|:--|--:|--:|--:|--:|--:|--:|
+| IFS-HRES | 15 of 23 (-3.2%) | 21 of 23 (-6.3%) | 23 of 23 (-9.8%) | 23 of 23 (-14.0%) | 23 of 23 (-17.5%) | – |
+| IFS-ENS mean | 10 of 23 (+2.0%) | 6 of 23 (+2.3%) | 3 of 23 (+4.2%) | 1 of 23 (+5.4%) | 0 of 23 (+7.5%) | 0 of 23 (+9.8%) |
+| GraphCast | 0 of 23 (+24.5%) | 0 of 23 (+11.3%) | 0 of 23 (+4.8%) | 22 of 23 (-2.2%) | 23 of 23 (-8.8%) | – |
+| Pangu-Weather | 3 of 23 (+9.7%) | 3 of 23 (+2.9%) | 22 of 23 (-3.1%) | 23 of 23 (-9.2%) | 23 of 23 (-14.7%) | – |
+| Stormer | 4 of 23 (+7.6%) | 0 of 23 (+4.5%) | 2 of 23 (+2.5%) | 8 of 23 (+0.5%) | 11 of 23 (-0.7%) | 9 of 23 (-0.3%) |
 <!-- /RESULTS -->
 
-All choices were made on 2019; 2020 was used once. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
+ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was used once. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
 A single forecast that is trained for low RMSE becomes smoother with lead time, which helps its RMSE; keep that in mind for the second table.
 `uv run loocas compare --help` compares with every official model, and `scores/` has our files.
 
@@ -53,6 +72,9 @@ Seconds per forecast on one GPU, without loading data and after the first call, 
 | V100 (32 GB) | 38.2 | – | 2.9 | 37.4 |
 
 The 50 members run in batches of 26 and 24. The turbo engine needs 5.8 GB of GPU memory for this.
+
+The turbo engine gives the same scores: over 183 starts of 2020 with 50 members, mean CRPS and RMSE differ by less than 0.1% from the standard
+engine at every lead time we compared, and the spread-skill ratio by less than 0.5%. The scores above are from the standard engine.
 <!-- /TURBO -->
 
 ## How it works
