@@ -14,16 +14,17 @@ import yaml
 from models._torch import info, load_tensors
 
 
-def network(weights: Path, repo: Path, settings: dict, device: str) -> torch.nn.Module:
+def network(weights: Path, repo: Path, settings: dict, device: str, file: str = "ucast.ckpt") -> torch.nn.Module:
     """The network with its averaged weights. Same as `load_model_from_checkpoint` of the released script, but the file cannot run code."""
     import run_inference_standalone as released
+    released.set_circular_height_padding()  # replaces conv2d everywhere: maps wrap around in longitude. The script does this in main()
     m, d = settings["model"], settings["datamodule"]
     with torch.device("meta"):  # no random initial weights, they would be overwritten
         model = released.DhariwalUNet(
             in_channels=len(d["input_vars"]) * d["window"] + len(d["static_fields"]) + len(d["forcing_fields"]), out_channels=len(d["output_vars"]),
             model_channels=m["model_channels"], channel_mult=tuple(m["channel_mult"]), num_blocks=m["num_blocks"], attn_levels=tuple(m["attn_levels"]),
             channels_per_head=m.get("channels_per_head", 64), dropout=m["dropout"])
-    saved = load_tensors(weights / "weights/u-cast/ucast.ckpt")
+    saved = load_tensors(weights / "weights/u-cast" / file)
     # the averaged weights are stored under names without dots; fixed filters have no average
     average = lambda name: saved.get("model_ema." + name.replace(".", ""), saved["model." + name])
     model.load_state_dict({name: average(name) for name in model.state_dict()}, strict=True, assign=True)
@@ -39,7 +40,9 @@ def load(weights: Path, device: str, compiled: bool):
     settings = yaml.safe_load((repo / "configs/config_inference.yaml").read_text())
     model = network(weights, repo, settings, device)
     c, steps = len(settings["datamodule"]["input_vars"]), 20
-    about = info(model, networks=1, calls=steps, steps=steps, grid="121x240", precision="float16")
+    # one network is timed: the four of the deep ensemble share the members, and each member uses one of them
+    about = info(model, networks=4, calls=steps, steps=steps, grid="121x240", precision="float16")
+    about["parameters"] *= 4
     run = torch.compile(model, mode="reduce-overhead") if compiled else model
     mean, std, change = torch.zeros(1, c, 1, 1, device=device), torch.ones(1, c, 1, 1, device=device), torch.full((1, c, 1, 1), 0.1, device=device)
     states = 0.1 * torch.randn(2, 1, c, 240, 121, device=device)

@@ -2,7 +2,8 @@
 
 **Question:** how do size, speed and skill of Loocas compare with other published models?
 
-**Result:** pilots work, the final timing runs on an A100 with 80 GB are not finished. The skill comes from `loocas compare` with the official 2020 scores of WeatherBench.
+**Result:** pilots work, the final timing runs on an A100 with 80 GB are not finished. The skill comes from the official 2020 scores of
+WeatherBench; for U-Cast and Stormer, which have none for the timed version, from our own runs (see Skill).
 
 ## What is compared
 
@@ -19,7 +20,7 @@
 | Loocas, ensemble | `loocas_ensemble`, `loocas_ensemble_turbo` | 1 | 13 | 1.4° | `torch` |
 | GenCast | `gencast` | 1 | 780 | 0.25° | `jax` |
 | ArchesWeatherGen | `archesweathergen` | 5 | 290 | 1.5° | `arches` |
-| U-Cast, one network | `u_cast` | 1 | 20 | 1.5° | `torch` |
+| U-Cast, deep ensemble | `u_cast` | 4 | 20 | 1.5° | `torch` |
 
 Not included: Sonny-ENS, because its weights for weather forecasts are not published, and NeuralGCM, because it is a hybrid with a
 numerical dynamical core. Both have better CRPS than Loocas, and NeuralGCM-ENS has a similar number of parameters. Say so next to any
@@ -29,7 +30,7 @@ figure made from this table.
 
 ```bash
 export OTHER_MODELS=/path/outside/this/repository
-bash fetch.sh $OTHER_MODELS sonny u-cast stormer pangu fuxi arches graphcast gencast    # about 31 GB, or name only some
+bash fetch.sh $OTHER_MODELS sonny u-cast stormer pangu fuxi arches graphcast gencast    # about 53 GB, or name only some
 cd envs/torch && UV_PROJECT_ENVIRONMENT=$OTHER_MODELS/envs/torch uv sync && cd ../..     # the same for onnx, arches and jax
 $OTHER_MODELS/envs/torch/bin/python timing.py sonny --weights $OTHER_MODELS --out results/a100/sonny.json
 $OTHER_MODELS/envs/torch/bin/python timing.py sonny --weights $OTHER_MODELS --compile --out results/a100/sonny_compile.json
@@ -40,7 +41,23 @@ bring their own CUDA 12 libraries. Unset `LD_LIBRARY_PATH`, so that libraries fr
 
 GenCast needs a GPU with 80 GB, GraphCast one with 40 GB or more.
 
+## Skill
+
+`skill.py` runs U-Cast (deep ensemble: 50 members, 13, 13, 12 and 12 from its four networks) and Stormer (mean of the three step lengths) for
+every 00 and 12 UTC start of 2020 and scores them as Loocas is scored: CRPS, RMSE, ACC, bias, MAE, activity and spread for 23 variables and 34
+regions, rank histograms and power spectra, one file per start. Its top lists the content of the files.
+
+```bash
+python skill_inputs.py --weights $OTHER_MODELS                                                             # 7 GB, only for U-Cast
+python skill.py u_cast --weights $OTHER_MODELS --ref-dir ../../data/reference --out-dir results/skill --shard 0/4   # one per GPU: 0/4 to 3/4
+python skill.py u_cast --weights $OTHER_MODELS --ref-dir ../../data/reference --out-dir results/skill --finish      # joins them
+```
+
+For Stormer add `--data-dir ../../data/era5 --compile`. Each model needs about 12 GPU hours on an A100, and U-Cast 130 GB of disk.
+
 ## Rules
+
+- U-Cast's four networks share the members, and each member uses one of them. So its size is four networks, and its time that of one.
 
 - One forecast of 10 days, inputs already on the GPU, clock stopped when the last state is ready. All networks and all averaged forecasts
   of a model count. Loading, compiling and writing files do not.
@@ -61,7 +78,7 @@ GenCast needs a GPU with 80 GB, GraphCast one with 40 GB or more.
   (`inference.py`), Pangu-Weather (ONNX file) and GenCast (demo). Stormer was trained in 16 bit and would run faster in it.
   PyTorch models are timed as released and with `torch.compile`; JAX always compiles; ONNX Runtime
   optimises by itself.
-- Inputs are random numbers with realistic size. This is only for speed: no skill may be computed from these runs.
+- Inputs are random numbers with realistic size. This is only for speed: no skill may be computed from `timing.py`.
 - Speed and skill must belong to the same version of a model. The official Stormer scores probably use the mean of 32 step sequences, not
   the 3 timed here (its file does not say).
 

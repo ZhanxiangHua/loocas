@@ -23,7 +23,12 @@ for m in $models; do
       done ;;
     u-cast)
       code https://github.com/Rose-STL-Lab/u-cast u-cast f6ca2ae408f9c36174dadc7902a08e64daff123b
-      get $hub/salv47/u-cast/resolve/main/ucast.ckpt weights/u-cast/ucast.ckpt ;;                  # 7.2 GB
+      for f in ucast ucast_de2 ucast_de3 ucast_de4; do                                             # 7.2 GB each; timing needs only the first
+        get $hub/salv47/u-cast/resolve/main/$f.ckpt weights/u-cast/$f.ckpt
+      done
+      for f in mean std residual_std min; do                                                       # only for skill.py
+        get $hub/salv47/u-cast/resolve/main/stats/era5_$f.nc weights/u-cast/era5_$f.nc
+      done ;;
     stormer)
       code https://github.com/tung-nd/stormer stormer 58dfee5a6037399a40fefd492bc00421e0c885a8
       get $hub/tungnd/stormer/resolve/main/stormer_1.40625_patch_size_2.ckpt weights/stormer/stormer_1.40625_patch_size_2.ckpt ;;   # 5.6 GB
