@@ -23,6 +23,6 @@ for round in 1 2; do                                             # a second roun
     torchrun --standalone --nproc_per_node=4 "$here/train.py" --data-dir "$data" --out-dir "$folder" --size "$size" --loops "$k" --seed "$seed" --epochs "$epochs" ${flat:+--flat} \
       --hours "$(python -c "print($left - 0.12)")" >> "$folder/log.txt" 2>&1 || echo "FAILED: $name"
     [ -f "$folder/base.safetensors" ] && torchrun --standalone --nproc_per_node=4 "$here/evaluate.py" "$folder" --data-dir "$data" 2>&1 | grep -E "^K|best|Error" | tee "$folder/k_sweep.txt"
-    rmdir "$out/claims/$name"
+    rmdir "$out/claims/$name"; trap - EXIT                       # from here on, $name can be a run of another job, whose claim must stay
   done
 done

@@ -2,7 +2,13 @@
 
 **Question:** how should the number of loop passes K be chosen in training, how many are useful, and does sharing weights pay off?
 
-**Result:** runs in progress.
+**Result after two epochs** (19 runs, mostly one per setting; two runs that differ only in the seed are up to 0.7% apart; the runs of ten epochs are in progress):
+
+- Training at a fixed K = 4 is 3 to 5% better than drawing K at random, but such a model works at no other K.
+- With random K, the best K is 4 or 5 at every size (2.7M to 20M), and more passes than 4 gain at most 0.7%. A model trained at K = 8 is 0.9% better
+  than one trained at K = 4 and needs 1.8 times the block calls.
+- At equal size (about 9.8M) and equal block calls, sharing weights is 2% better than ten separate blocks. Ten separate blocks of full width (27.9M) are
+  7% better than the looped model of 9.9M.
 
 The score covers 19 variables (no wind speeds, which follow from U and V).
 
