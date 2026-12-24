@@ -42,6 +42,17 @@ A single forecast that is trained for low RMSE becomes smoother with lead time, 
 `uv run loocas compare --help` compares with every official model, and `scores/` has our files.
 
 <!-- TURBO -->
+### Speed
+
+Seconds per forecast on one GPU, without loading data and after the first call, which compiles:
+
+| GPU | 50 members, 14 days: turbo | standard | 1 member, 60 steps of 12 h: turbo | standard |
+|:--|--:|--:|--:|--:|
+| A100 (40 GB) | 9.0 | 23.3 | 0.75 | 2.5 |
+| L40 | 14.7 | 32.1 | 0.99 | 1.6 |
+| V100 (32 GB) | 38.2 | – | 2.9 | 37.4 |
+
+The 50 members run in batches of 26 and 24. The turbo engine needs 5.8 GB of GPU memory for this.
 <!-- /TURBO -->
 
 ## How it works
