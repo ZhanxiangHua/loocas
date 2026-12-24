@@ -2,7 +2,15 @@
 
 **Question:** how do size, speed and skill of Loocas compare with other published models?
 
-**Result:** timed on an A100 with 80 GB; the 2020 scores of U-Cast and Stormer are not finished. The skill comes from the official 2020 scores of
+**Result:** Loocas is the smallest and fastest model, but most larger models forecast better. Mean skill in 2020 over days 1 to 10 and eight variables:
+
+- RMSE against IFS-HRES: Sonny +5.4%, Pangu-Weather +7.4%, Loocas +12.4%, ArchesWeather-Mx4 +13.6%, Stormer +14.9%, GraphCast +15.2%, FuXi +18.6%
+- CRPS against IFS-ENS: Loocas +3.3%, ArchesWeatherGen +8.7%, U-Cast +10.1%, GenCast +10.7%
+
+Checks of our own runs: Stormer has +14.7% in the official file (a similar version). U-Cast's CRPS of Z500 at days 1, 3 and 10 is 19.7, 53.9 and
+253.2, against 19.6, 53.5 and 253 in its paper.
+
+Timed on an A100 with 80 GB. The skill comes from the official 2020 scores of
 WeatherBench; for U-Cast, Stormer and Sonny, which have none for the timed version, from our own runs (see Skill).
 
 ## What is compared
@@ -58,7 +66,6 @@ For Sonny replace `u_cast` by `sonny`. For Stormer add `--data-dir ../../data/er
 ## Rules
 
 - U-Cast's four networks share the members, and each member uses one of them. So its size is four networks, and its time that of one.
-
 - One forecast of 10 days, inputs already on the GPU, clock stopped when the last state is ready. All networks and all averaged forecasts
   of a model count. Loading, compiling and writing files do not.
 - Both panels show the time for 50 forecasts of 10 days on one GPU (`seconds_50_members`): 50 members of an ensemble model, or 50 starts or
