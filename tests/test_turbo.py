@@ -11,18 +11,18 @@ from loocas.rollout import rollout
 T0 = torch.tensor([438288.0], dtype=torch.float64)
 
 
-def random_model():
+def random_model(device):
     """A model with random weights everywhere, so that no part of the network is switched off, and random statistics and states."""
     torch.manual_seed(0)
-    norm = Normalizer({k: torch.rand(69) + 0.5 if k.endswith("std") else 0.01 * torch.randn(69) for k in KEYS}, "cuda")
+    norm = Normalizer({k: torch.rand(69) + 0.5 if k.endswith("std") else 0.01 * torch.randn(69) for k in KEYS}, device)
     model = Loocas()
     model.static_fields.normal_()
     model.set_normalization(norm.arrays["state_mean"], norm.arrays["state_std"])
     with torch.no_grad():
         for p in model.parameters():  # move every weight away from its special initial value
             p.add_(0.02 * torch.randn_like(p))
-    observed = {h: norm.denormalize(torch.randn(1, 69, 128, 256, device="cuda")) for h in (0, -12, -24)}
-    return model.cuda().eval(), norm, observed
+    observed = {h: norm.denormalize(torch.randn(1, 69, 128, 256, device=device)) for h in (0, -12, -24)}
+    return model.to(device).eval(), norm, observed
 
 
 @unittest.skipUnless(torch.cuda.is_available(), "needs a GPU")
@@ -33,17 +33,17 @@ class TestTurbo(unittest.TestCase):
     def setUpClass(cls):
         """Exact float32 on both sides."""
         torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
-        cls.model, cls.norm, cls.observed = random_model()
+        cls.model, cls.norm, cls.observed = random_model("cuda:0")
 
     def compare(self, members, steps, limit, **options):
         """Largest difference in standard deviations between the engine and the plain model in float32."""
         from loocas.inference.turbo.engine import TurboEngine
-        seeded = lambda: torch.Generator("cuda").manual_seed(1)
+        seeded = lambda: torch.Generator(self.norm.mean.device).manual_seed(1)
         engine = TurboEngine(self.model, self.norm, **options)
-        fast = engine.run(self.observed, T0.cuda(), steps, members, seeded())
+        fast = engine.run(self.observed, T0.to(self.norm.mean.device), steps, members, seeded())
         with torch.no_grad():
             with unittest.mock.patch("torch.amp.autocast", lambda *a, **k: torch.autocast("cuda", enabled=False)):
-                plain = [(lead, x) for lead, x, _ in rollout(self.model, self.norm, self.observed, T0.cuda(), steps, members, generator=seeded())]
+                plain = [(lead, x) for lead, x, _ in rollout(self.model, self.norm, self.observed, T0.to(self.norm.mean.device), steps, members, generator=seeded())]
         for (lead, x), (lead2, y) in zip(plain, fast, strict=True):  # every lead time
             error = float(((x - y) / self.norm.std).abs().max())
             print(f"members {members} lead {lead} h {options}: {error:.1e}")
@@ -61,6 +61,16 @@ class TestTurbo(unittest.TestCase):
         # without noise, then an even and an odd number of members
         for members in (0, 2, 5):
             self.compare(members, [(12, 12), (12, 24), (24, 48)], 0.5)
+
+    @unittest.skipUnless(torch.cuda.device_count() > 1, "needs two GPUs")
+    def test_second_gpu(self):
+        """The engine also works on a GPU that is not the current one, as in an evaluation on several GPUs."""
+        first = self.model, self.norm, self.observed
+        try:
+            self.model, self.norm, self.observed = random_model("cuda:1")
+            self.compare(2, [(12, 12), (24, 36)], 0.5)
+        finally:
+            self.model, self.norm, self.observed = first
 
 
 if __name__ == "__main__":

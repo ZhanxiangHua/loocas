@@ -365,17 +365,20 @@ class TurboEngine:
         """
         assert torch.cuda.is_available(), "the turbo engine needs an NVIDIA GPU; use engine='standard' instead"
         assert model.config.loops == LOOPS, "the turbo engine is written for four loops"
-        self.dtype = dtype or (torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16)
-        self.backend, self.model, self.record = backend or pick_backend(self.dtype), model, record
-        self.graphs: Dict[tuple, tuple] = {}
-        self.pool = torch.cuda.graph_pool_handle() if record else None
-        with torch.no_grad(), torch.amp.autocast("cuda", enabled=False):
-            self.steps = {dt: FastStep(model, norm, dt, self.dtype, self.backend).eval() for dt in (12, 24)}
-            self.sun = SunInputs(model, self.dtype)
-        self.functions = self.steps
-        if compiled:
-            _allow_custom_kernels_in_compile()
-            self.functions = {dt: torch.compile(step, fullgraph=True, dynamic=False) for dt, step in self.steps.items()}
+        self.device = norm.mean.device
+        with torch.cuda.device(self.device):  # Triton and the CUDA kernels work on the current GPU, not on the GPU of their inputs
+            self.dtype = dtype or (torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16)
+            self.backend, self.model, self.record = backend or pick_backend(self.dtype), model, record
+            self.graphs: Dict[tuple, tuple] = {}
+            self.pool = torch.cuda.graph_pool_handle() if record else None
+            self.stream = torch.cuda.Stream() if record else None  # PyTorch's own recording stream stays on the first GPU of the process
+            with torch.no_grad(), torch.amp.autocast("cuda", enabled=False):
+                self.steps = {dt: FastStep(model, norm, dt, self.dtype, self.backend).eval() for dt in (12, 24)}
+                self.sun = SunInputs(model, self.dtype)
+            self.functions = self.steps
+            if compiled:
+                _allow_custom_kernels_in_compile()
+                self.functions = {dt: torch.compile(step, fullgraph=True, dynamic=False) for dt, step in self.steps.items()}
 
     def _noise(self, members: int, generator: Optional[torch.Generator]) -> List[torch.Tensor]:
         """New noise for one step, drawn by the noise layers of the model in the same order as in the plain model."""
@@ -386,6 +389,11 @@ class TurboEngine:
                 grid_fields.permute(0, 2, 3, 1).to(self.dtype).contiguous(), grid.style_proj(grid_style)]
 
     def _step(self, dt: int, inputs: List[torch.Tensor]) -> torch.Tensor:
+        """Run one step on the GPU of the model."""
+        with torch.cuda.device(self.device):
+            return self._step_on_current(dt, inputs)
+
+    def _step_on_current(self, dt: int, inputs: List[torch.Tensor]) -> torch.Tensor:
         """Run one step, through a recorded graph if possible. A graph has fixed memory for its inputs and its result."""
         if not self.record:
             return self.functions[dt](*inputs)
@@ -395,7 +403,7 @@ class TurboEngine:
             for _ in range(2):  # compile before recording
                 self.functions[dt](*fixed)
             graph = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(graph, pool=self.pool):
+            with torch.cuda.graph(graph, pool=self.pool, stream=self.stream):
                 result = self.functions[dt](*fixed)
             self.graphs[key] = graph, fixed, result
         graph, fixed, result = self.graphs[key]
