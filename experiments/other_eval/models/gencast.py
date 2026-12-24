@@ -16,8 +16,8 @@ def load(weights: Path, device: str, compiled: bool):
     import haiku as hk
     import jax
     import xarray as xr
-    from weathernext.utils import checkpoint, normalization
-    from weathernext.weathernext1_gen import gencast, nan_cleaning
+    from weathernext.utils import checkpoint, nan_cleaning, normalization
+    from weathernext.weathernext1_gen import gencast
     folder = weights / "weights/gencast"
     with open(folder / "params.npz", "rb") as f:
         saved = checkpoint.load(f, gencast.CheckPoint)
