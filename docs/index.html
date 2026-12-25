@@ -46,7 +46,7 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:10px;pa
 <body>
 <main>
 <h1>Loocas</h1>
-<p class="lead">Global weather forecasts from a Transformer with two blocks, applied four times. One small network of 9.9 million parameters gives single forecasts and ensembles for 14 days.</p>
+<p class="lead">Global weather forecasts from a Transformer with two blocks, applied four times. One small network of 9.9 million parameters gives deterministic and ensemble forecasts for 14 days.</p>
 <p id="headline"></p>
 <nav>
 <a href="https://github.com/OWNER/loocas">Code and weights</a>
@@ -75,7 +75,7 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:10px;pa
 </ul>
 <div class="two">
 <div class="card"><h3>Noise inside the loop</h3><p>Random fields that are smooth on the sphere enter at every pass, through one shared module. Its strength depends on the pass, the step length and the state of the atmosphere. Different noise gives different ensemble members.</p></div>
-<div class="card"><h3>First one forecast, then many</h3><p>The network first learns to make a good single forecast. The ensemble is then trained from it with a loss that rewards both accuracy and a realistic spread.</p></div>
+<div class="card"><h3>First one forecast, then many</h3><p>The network first learns to make a good deterministic forecast. The ensemble is then trained from it with a loss that rewards both accuracy and a realistic spread.</p></div>
 </div>
 
 <h2 id="results">Results for 2020</h2>
@@ -87,7 +87,7 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:10px;pa
 <div class="card"><h3>Ensemble spread</h3><p class="muted">Ensemble spread divided by error. 1 is ideal.</p><div class="legend" id="spread-legend"></div><svg id="spread" viewBox="0 0 430 270"></svg></div>
 <div class="card"><h3>Number of parameters</h3><p class="muted">Millions, all networks of an ensemble system together.</p><svg id="size" viewBox="0 0 430 270"></svg></div>
 </div>
-<div class="card"><h3>Single forecasts: error compared with IFS-HRES</h3><p class="muted">RMSE difference in percent. Official IFS-HRES scores end at day 10.</p><div class="legend" id="rmse-legend"></div><div class="scroll"><svg id="rmse" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="rmse-table"></div></details>
+<div class="card"><h3>Deterministic forecasts: error compared with IFS-HRES</h3><p class="muted">RMSE difference in percent. Official IFS-HRES scores end at day 10.</p><div class="legend" id="rmse-legend"></div><div class="scroll"><svg id="rmse" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="rmse-table"></div></details>
 <p class="muted">Models trained for low RMSE, ours included, become smoother with lead time. This lowers their RMSE compared with a physical model such as IFS-HRES. The mean of the IFS ensemble is the fairer comparison at long lead times.</p></div>
 
 <h2 id="try">Try it</h2>

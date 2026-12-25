@@ -1,8 +1,8 @@
-"""Global fields of one forecast for the maps in the appendix: ERA5, the single forecast and the ensemble. Needs a GPU.
+"""Global fields of one forecast for the maps in the appendix: ERA5, the deterministic forecast and the ensemble. Needs a GPU.
 
     python experiments/paper_figures/maps_data.py checkpoints data/era5 runs/figures/maps_data.npz
 
-The start is not picked by eye. It is the one of the 732 starts of 2020 whose error of the single forecast (RMSE of Z500 at day 5) is
+The start is not picked by eye. It is the one of the 732 starts of 2020 whose error of the deterministic forecast (RMSE of Z500 at day 5) is
 closest to the median of the year, so the maps show a forecast of ordinary quality.
 """
 import argparse
@@ -37,8 +37,8 @@ for kind, members in (("deterministic", 0), ("ensemble", 50)):  # one model afte
         saved["members"] = torch.stack([x[:2] for x in kept]).cpu().numpy()
         saved["mean"], saved["spread"] = (torch.stack([f(x) for x in kept]).cpu().numpy() for f in (lambda x: x.mean(0), lambda x: x.std(0)))
     else:
-        saved["single"] = torch.stack([x[0] for x in kept]).cpu().numpy()
+        saved["deterministic"] = torch.stack([x[0] for x in kept]).cpu().numpy()
 a.out.parent.mkdir(parents=True, exist_ok=True)
 np.savez_compressed(a.out, variables=VARIABLES, days=DAYS, start=a.start, **{k: x.astype(np.float32) for k, x in saved.items()})
 weight = np.cos(np.deg2rad(-90 + (np.arange(128) + 0.5) * 180 / 128))[:, None]
-print("Z500 RMSE of the single forecast", np.sqrt(((saved["single"] - saved["era5"])[:, 0] ** 2 * weight).mean((1, 2)) / weight.mean()).round(1))
+print("Z500 RMSE of the deterministic forecast", np.sqrt(((saved["deterministic"] - saved["era5"])[:, 0] ** 2 * weight).mean((1, 2)) / weight.mean()).round(1))

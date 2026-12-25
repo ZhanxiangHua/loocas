@@ -112,7 +112,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("task", choices=["run", "convert", "wb2"])
     p.add_argument("file", type=Path, nargs="?", help="run: a checkpoint; convert: a file *_full_scores_*.npz")
-    p.add_argument("--members", type=int, default=50, help="0 = single forecast")
+    p.add_argument("--members", type=int, default=50, help="0 = deterministic forecast")
     p.add_argument("--data-dir", type=Path)
     p.add_argument("--ref-dir", type=Path)
     p.add_argument("--out-dir", type=Path, required=True)

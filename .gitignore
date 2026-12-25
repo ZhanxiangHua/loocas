@@ -14,6 +14,9 @@ dist/
 .DS_Store
 !/scores/*.nc
 
+# the paper
+/manuscript/
+
 # environments of other models, and results of experiments
 /experiments/other_eval/envs/*/.venv/
 /experiments/*/results/

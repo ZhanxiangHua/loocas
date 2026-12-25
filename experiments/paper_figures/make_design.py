@@ -124,7 +124,7 @@ for i in (2, 1, 0):  # three members, the first one in front
     globe(800 + 40 * i, 101, 110, moist(data["members_q700"][i]), WATER, 0, 10, z=3 + 0.5 * (2 - i))
 text(891, 76, "Ensemble members", 8.4, bold=True)
 text(891, 242, "the output is the next input;\nshown: day 5", 7.2, SOFT)
-for x, colour, s in ((300, A, "weights A"), (400, B, "weights B"), (500, NOISE, "noise: 0.7% of the parameters, off for the single forecast")):  # legend
+for x, colour, s in ((300, A, "weights A"), (400, B, "weights B"), (500, NOISE, "noise: 0.7% of the parameters, off for the deterministic forecast")):  # legend
     ax.add_patch(Rectangle((x, 298), 16, 12, fc=colour, ec=EDGE, lw=0.6, zorder=3))
     text(x + 22, 304, s, 7.4, SOFT, ha="left")
 

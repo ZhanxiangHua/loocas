@@ -85,7 +85,7 @@ def forecast_starts(store: ERA5Store, year: int, every_hours: int = 12) -> List[
 
 
 class OnlineStore:
-    """A few ERA5 states straight from the public archive, with the same methods as `ERA5Store`. For single forecasts."""
+    """A few ERA5 states straight from the public archive, with the same methods as `ERA5Store`. For forecasts from a few start times."""
 
     def __init__(self, times: Sequence[np.datetime64]) -> None:
         """`times`: 6-hourly times in order. Nothing is downloaded until `read` is called."""

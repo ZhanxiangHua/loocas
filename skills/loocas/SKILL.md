@@ -10,7 +10,7 @@ Global forecasts to 14 days: 69 variables on a 1.4° grid. One code base, three 
 | File | Use |
 |:--|:--|
 | `loocas-ensemble.safetensors` | ensemble forecasts with any number of members |
-| `loocas-deterministic.safetensors` | one single forecast |
+| `loocas-deterministic.safetensors` | deterministic forecast |
 | `loocas-rollout.safetensors` | only for training: both models above were trained from it |
 
 ## First: find out what the user wants and what they have
@@ -35,7 +35,7 @@ uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors --me
 ```
 
 - Without `--data-dir`, the starting states come from the public WeatherBench archive (ERA5, 1959 to 2022). No account is needed.
-- `--members 0` with the deterministic checkpoint gives a single forecast. That also works on a CPU, but more slowly.
+- `--members 0` with the deterministic checkpoint gives a deterministic forecast. That also works on a CPU, but more slowly.
 - The file has mean and spread. `--all-members` writes every member. `--variables` takes names such as `geopotential_500`.
 - `--engine turbo` is faster on NVIDIA GPUs. Its first forecast includes compilation, so it pays off for many forecasts.
 - The same start time gives the same ensemble.
@@ -114,6 +114,7 @@ uv run torchrun --standalone --nproc_per_node=4 -m loocas train --data-dir data/
 
 - This runs all stages. `configs/loocas.yaml` explains every setting; `--set stage.setting=value` changes one.
 - Only the ensemble, from our weights: add `--init checkpoints/loocas-rollout.safetensors --stages noise_warmup ensemble ensemble_rollout`.
+- Normalisation constants are inside every checkpoint (tensors `stats.*`). `stats.npz` is read only when training starts from scratch, without `--init`.
 - With a time limit (batch systems), add `--hours 11.5` and run the same command again until every stage is finished.
 - `batch` is per GPU. With fewer GPUs, raise `steps` by the same factor to see as much data. The results will not be identical.
 

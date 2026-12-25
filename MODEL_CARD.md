@@ -5,13 +5,13 @@ tags: [weather, forecasting, ensemble, looped-transformer, era5]
 <!-- Use this file as README.md of the Hugging Face model page. -->
 # Loocas
 
-Global weather forecasts to 14 days with 9.9 million parameters: 69 variables, 1.4° grid, single forecasts and ensembles.
+Global weather forecasts to 14 days with 9.9 million parameters: 69 variables, 1.4° grid, deterministic and ensemble forecasts.
 Two Transformer blocks are applied four times in every forecast step.
 
 | File | Use |
 |:--|:--|
 | `checkpoints/loocas-ensemble.safetensors` | ensemble with any number of members |
-| `checkpoints/loocas-deterministic.safetensors` | one single forecast |
+| `checkpoints/loocas-deterministic.safetensors` | deterministic forecast |
 | `checkpoints/loocas-rollout.safetensors` | starting point for training the two models above |
 
 ```bash

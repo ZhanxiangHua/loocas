@@ -92,7 +92,7 @@ def frontier() -> None:
     fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.75), constrained_layout=True)
     ramp = LinearSegmentedColormap.from_list("skill", ["#d6e7fb", "#7fb3ef", "#257de0", "#0c3a75"])
     rows = []
-    for ax, models, metric, ref, title in ((axes[0], DETERMINISTIC, "rmse", "hres", "(a) Single forecasts: RMSE skill vs IFS-HRES"), (axes[1], ENSEMBLE, "crps", "ens", "(b) Ensembles: CRPS skill vs IFS-ENS")):
+    for ax, models, metric, ref, title in ((axes[0], DETERMINISTIC, "rmse", "hres", "(a) Deterministic forecasts: RMSE skill vs IFS-HRES"), (axes[1], ENSEMBLE, "crps", "ens", "(b) Ensembles: CRPS skill vs IFS-ENS")):
         points = []
         for name, (file, size, path, marker) in models.items():  # one point per model that has both a time and a score
             path = score_file(path)
@@ -120,7 +120,7 @@ def frontier() -> None:
         bar.set_label("Skill (%)", fontsize=6.5)
         bar.outline.set_visible(False)
     fig.savefig(PLACES.out / "frontier.pdf")
-    head = {"hres": r"\multicolumn{6}{l}{\emph{Single forecasts, RMSE against IFS-HRES}}\\", "ens": r"\multicolumn{6}{l}{\emph{Ensembles, CRPS against IFS-ENS}}\\"}
+    head = {"hres": r"\multicolumn{6}{l}{\emph{Deterministic forecasts, RMSE against IFS-HRES}}\\", "ens": r"\multicolumn{6}{l}{\emph{Ensembles, CRPS against IFS-ENS}}\\"}
     lines, last = [], None
     for ref, name, size, *cells in rows:  # one table row per model
         if ref != last:
@@ -157,7 +157,7 @@ def scorecard() -> None:
     names = [label.get(v) or short[v.rsplit("_", 1)[0]] + v.rsplit("_", 1)[1] for v in (SCORED[i] for i in rows)]
     ramp = LinearSegmentedColormap.from_list("d", ["#0c3a75", "#257de0", "#a9cbf3", "#f0f0f0", "#f9c3a5", "#f47230", "#8f3405"])
     fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.9), constrained_layout=True, sharey=True)
-    for ax, path, metric, ref, title, top in ((axes[0], OURS_DET, "rmse", "hres", "(a) Single forecast vs IFS-HRES: RMSE", 20), (axes[1], OURS_ENS, "crps", "ens", "(b) Ensemble vs IFS-ENS: CRPS", 10)):
+    for ax, path, metric, ref, title, top in ((axes[0], OURS_DET, "rmse", "hres", "(a) Deterministic forecast vs IFS-HRES: RMSE", 20), (axes[1], OURS_ENS, "crps", "ens", "(b) Ensemble vs IFS-ENS: CRPS", 10)):
         x = ((table(path, metric, days) / table(official() / (ref + END), metric, days)) - 1).T[rows] * 100
         im = ax.imshow(x, cmap=ramp, norm=TwoSlopeNorm(0, -top, top), aspect="auto")
         for (i, j), v in np.ndenumerate(x):  # the number in every cell

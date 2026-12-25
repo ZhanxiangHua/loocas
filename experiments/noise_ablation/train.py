@@ -3,7 +3,7 @@
     torchrun --standalone --nproc_per_node=4 experiments/noise_ablation/train.py --variant no_gate \\
         --data-dir data/era5 --init checkpoints/loocas-rollout.safetensors --out-dir runs/noise/no_gate
 
-Every variant (see variants.py) starts from the same single-forecast model, with the same seed, data order and settings: the three ensemble
+Every variant (see variants.py) starts from the same deterministic model, with the same seed, data order and settings: the three ensemble
 stages of configs/loocas.yaml, shortened to 1,000 + 5,000 + 2,000 updates, or to 300 + 200 + 100 with --short. The same command continues
 an interrupted run. Compare finished runs with evaluate.py.
 """
@@ -55,7 +55,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--variant", required=True, help=f"{', '.join(variants.NAMES)}, or several joined with +")
     p.add_argument("--data-dir", type=Path, required=True)
-    p.add_argument("--init", type=Path, required=True, help="single-forecast model, the result of the stage `rollout`")
+    p.add_argument("--init", type=Path, required=True, help="deterministic model, the result of the stage `rollout`")
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--short", action="store_true")
     p.add_argument("--set", nargs="*", default=[], metavar="STAGE.SETTING=VALUE")

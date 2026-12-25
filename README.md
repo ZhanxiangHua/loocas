@@ -4,10 +4,10 @@
 
 Loocas is "LoopCast" without the p and the t. Most weather models stack many different layers. Loocas has two Transformer blocks and
 applies them four times. Small adapters tell the blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop
-and turns the single forecast into an ensemble.
+and turns the deterministic forecast into an ensemble.
 
 - **Small:** 9.9M parameters, 40 MB per checkpoint. The weights are part of this repository.
-- **Ensemble and single forecasts** to 14 days, 69 variables, 1.4° grid.
+- **Ensemble and deterministic forecasts** to 14 days, 69 variables, 1.4° grid.
 - **Training cost:** about 170 A100 GPU-hours for the ensemble model, all stages included.
 - **Skill:** on average about level with IFS-ENS, the ensemble of the European weather centre, and slightly better from day 3 on (CRPS, 2020).
   Larger machine learning ensembles such as GenCast are more accurate.
@@ -45,7 +45,7 @@ Ensemble, 50 members, CRPS:
 | NeuralGCM-ENS | 4 of 15 (+3.5%) | 0 of 15 (+5.3%) | 0 of 15 (+5.6%) | 0 of 15 (+4.1%) | 0 of 15 (+2.2%) | 0 of 15 (+0.9%) |
 | Sonny-ENS | 0 of 19 (+9.6%) | 0 of 19 (+7.2%) | 0 of 19 (+6.3%) | 0 of 19 (+4.7%) | 1 of 19 (+2.5%) | 2 of 19 (+1.0%) |
 
-Single forecast, RMSE:
+Deterministic forecast, RMSE:
 
 | Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
 |:--|--:|--:|--:|--:|--:|--:|
@@ -57,7 +57,7 @@ Single forecast, RMSE:
 <!-- /RESULTS -->
 
 ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was used once. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
-A single forecast that is trained for low RMSE becomes smoother with lead time, which helps its RMSE; keep that in mind for the second table.
+A deterministic forecast that is trained for low RMSE becomes smoother with lead time, which helps its RMSE; keep that in mind for the second table.
 `uv run loocas compare --help` compares with every official model, and `scores/` has our files.
 
 <!-- TURBO -->
@@ -118,6 +118,10 @@ reads all passes `loop_highway`. These names are part of the checkpoints and sta
 | Training | `torchrun --standalone --nproc_per_node=4 -m loocas train --data-dir data/era5 --out-dir runs/loocas` | see below |
 | References | `loocas download reference --ref-dir data/reference` | |
 | Evaluation | `torchrun --standalone --nproc_per_node=4 -m loocas evaluate --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --data-dir data/era5 --ref-dir data/reference --out-dir results/ensemble` | |
+
+**Normalisation constants.** Every checkpoint holds its own: mean and standard deviation of the 69 variables, and of their changes over 12 and
+24 hours, as tensors named `stats.*`. Forecasts, evaluation and training with `--init` read them from there, so nothing else is needed. Only
+training from scratch reads `data/era5/stats.npz`, which `loocas stats` computes from the training years.
 
 Measured GPU-hours on A100 (40 GB), four GPUs in parallel:
 

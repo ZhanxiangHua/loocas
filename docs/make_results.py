@@ -22,7 +22,7 @@ DAYS = list(range(1, 15))
 MAIN_DAYS = (1, 3, 5, 7, 10, 14)
 # name on the page: official file. The first one is the baseline.
 ENSEMBLES = {"IFS-ENS": "ens", "GenCast": "gencast", "NeuralGCM-ENS": "neuralgcm_ens", "Sonny-ENS": "sonny_ens"}
-SINGLE = {"IFS-HRES": "hres", "IFS-ENS mean": "ens_mean", "GraphCast": "graphcast", "Pangu-Weather": "pangu", "Stormer": "stormer_ens_mean"}
+DETERMINISTIC = {"IFS-HRES": "hres", "IFS-ENS mean": "ens_mean", "GraphCast": "graphcast", "Pangu-Weather": "pangu", "Stormer": "stormer_ens_mean"}
 
 
 def read(path: Path, metric: str) -> np.ndarray:
@@ -68,14 +68,14 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ref-dir", type=Path, required=True)
     a = p.parse_args()
-    ensemble_file, single_file = (ROOT / "scores" / f"loocas_{kind}_vs_era5_240x121_2020.nc" for kind in ("ens", "det"))
+    ensemble_file, deterministic_file = (ROOT / "scores" / f"loocas_{kind}_vs_era5_240x121_2020.nc" for kind in ("ens", "det"))
     ensemble = section(ensemble_file, ENSEMBLES, "crps", a.ref_dir)
-    single = section(single_file, SINGLE, "rmse", a.ref_dir)
+    deterministic = section(deterministic_file, DETERMINISTIC, "rmse", a.ref_dir)
     spread = {"Loocas": read(ensemble_file, "unbiased_spread_skill"), "IFS-ENS": 1 / read(a.ref_dir / "scores/ens_vs_era5_240x121_2020.nc", "unbiased_spread_skill")}  # the official files store error / spread
-    data = {"variables": [SCORED[i] for i in COUNTED], "days": DAYS, **{k: {name: as_json(x) for name, x in part.items()} for k, part in (("crps", ensemble), ("rmse", single), ("spread", spread))}}
+    data = {"variables": [SCORED[i] for i in COUNTED], "days": DAYS, **{k: {name: as_json(x) for name, x in part.items()} for k, part in (("crps", ensemble), ("rmse", deterministic), ("spread", spread))}}
     (ROOT / "docs/results.js").write_text("// written by docs/make_results.py\nconst RESULTS = " + json.dumps(data, separators=(",", ":")) + ";\n")
 
-    text = ["Ensemble, 50 members, CRPS:", "", *table(ensemble, "Loocas is better than"), "", "Single forecast, RMSE:", "", *table(single, "Loocas is better than")]
+    text = ["Ensemble, 50 members, CRPS:", "", *table(ensemble, "Loocas is better than"), "", "Deterministic forecast, RMSE:", "", *table(deterministic, "Loocas is better than")]
     readme = (ROOT / "README.md").read_text()
     start, end = "<!-- RESULTS -->", "<!-- /RESULTS -->"
     before, rest = readme.split(start)

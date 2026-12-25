@@ -28,7 +28,7 @@ SURFACE = {"2m_temperature": "T2m", "mean_sea_level_pressure": "MSLP", "10m_u_co
 STYLE = {"Loocas": (BLUE, "-", 2.0), "GraphCast": (MAGENTA, "-", 1.1), "Pangu-Weather": (YELLOW, "-", 1.1), "FuXi": (AQUA, "-", 1.1), "Stormer": (VIOLET, "-", 1.1),
          "Sonny": (SOFT, (0, (3, 1.5)), 1.1), "ArchesWeather-Mx4": (INK, (0, (1, 1)), 1.1), "IFS-HRES": (ORANGE, "-", 1.1), "IFS-ENS": (ORANGE, "-", 1.4),
          "GenCast": (MAGENTA, "-", 1.1), "ArchesWeatherGen": (INK, (0, (1, 1)), 1.1), "U-Cast": (AQUA, "-", 1.1), "NeuralGCM-ENS": (VIOLET, "-", 1.1)}
-SINGLE = {"Loocas": OURS_DET, **{k: v[2] for k, v in DETERMINISTIC.items() if "ours" not in k}}
+DET_FILES = {"Loocas": OURS_DET, **{k: v[2] for k, v in DETERMINISTIC.items() if "ours" not in k}}
 MEMBERS = {"Loocas": OURS_ENS, "GenCast": "official:gencast", "ArchesWeatherGen": "official:arches_weather_gen", "U-Cast": "run:u_cast", "NeuralGCM-ENS": "official:neuralgcm_ens"}
 DIVERGING = LinearSegmentedColormap.from_list("d", ["#0c3a75", "#257de0", "#a9cbf3", "#f4f4f4", "#f9c3a5", "#f47230", "#8f3405"])
 
@@ -69,7 +69,7 @@ def panels(values: dict, days, ylabel: str, file: str, line=None, ylim=None) -> 
 def skill_det() -> None:
     """RMSE skill against IFS-HRES for 19 variables."""
     days, ref = range(1, 11), table("official:hres", "rmse", range(1, 11))
-    panels({m: (1 - table(f, "rmse", days) / ref) * 100 for m, f in SINGLE.items()}, days, "RMSE skill against IFS-HRES (%)", "skill_det.pdf", line=0)
+    panels({m: (1 - table(f, "rmse", days) / ref) * 100 for m, f in DET_FILES.items()}, days, "RMSE skill against IFS-HRES (%)", "skill_det.pdf", line=0)
 
 
 def skill_ens() -> None:
@@ -122,7 +122,7 @@ REGIONS = {"global": "Global", "tropics": "Tropics", "northern-hemisphere": "Nor
 def regions() -> None:
     """Mean change of the error over 19 variables by region and lead time."""
     fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.9), sharey=True, constrained_layout=True)
-    for ax, ours, metric, ref, title in ((axes[0], OURS_DET, "rmse", "hres", "(a) Single forecast vs IFS-HRES: RMSE"), (axes[1], OURS_ENS, "crps", "ens", "(b) Ensemble vs IFS-ENS: CRPS")):
+    for ax, ours, metric, ref, title in ((axes[0], OURS_DET, "rmse", "hres", "(a) Deterministic forecast vs IFS-HRES: RMSE"), (axes[1], OURS_ENS, "crps", "ens", "(b) Ensemble vs IFS-ENS: CRPS")):
         with xr.open_dataset(ours, decode_timedelta=True) as a, xr.open_dataset(official() / (ref + END), decode_timedelta=True) as b:
             x = np.array([[np.mean((read_scores(a, metric, day, r) / read_scores(b, metric, day, r) - 1)[COUNTED]) * 100 for day in range(1, 11)] for r in REGIONS])
         ax.imshow(x, cmap=DIVERGING, norm=TwoSlopeNorm(0, -25, 25), aspect="auto")
@@ -147,12 +147,12 @@ def own_spectra(name: str, kind: str) -> tuple:
 
 
 def spectra() -> None:
-    """Power by wavenumber relative to ERA5, single forecasts and ensemble members."""
+    """Power by wavenumber relative to ERA5, deterministic forecasts and ensemble members."""
     shown = {"geopotential_500": "Z500", "temperature_850": "T850", "specific_humidity_700": "Q700", "u_component_of_wind_850": "U850", "2m_temperature": "T2m"}
-    single = {"Loocas": own_spectra("loocas_det", "forecast"), "Stormer": own_spectra("stormer", "members")}
+    deterministic = {"Loocas": own_spectra("loocas_det", "forecast"), "Stormer": own_spectra("stormer", "members")}
     member = {"Loocas": own_spectra("loocas_ens", "members"), "U-Cast": own_spectra("u_cast", "members")}
     waves, report = np.arange(121), {}
-    for file, days, ours in (("spectra.pdf", (1, 5, 10), single), ("spectra_ens.pdf", (1, 5, 10), member)):  # one figure each
+    for file, days, ours in (("spectra.pdf", (1, 5, 10), deterministic), ("spectra_ens.pdf", (1, 5, 10), member)):  # one figure each
         fig, axes = plt.subplots(3, 5, figsize=(6.5, 4.4), sharex=True, sharey=True, constrained_layout=True)
         used = {}
         for (i, j), ax in np.ndenumerate(axes):
@@ -221,7 +221,7 @@ def maps() -> None:
     fig, axes = plt.subplots(5, 3, figsize=(6.5, 6.1), constrained_layout=True)
     for row, v in zip(axes, FIELDS):
         label, _, colours, top = FIELDS[v]
-        truth, forecast = show("era5", 5, v), show("single", 5, v)
+        truth, forecast = show("era5", 5, v), show("deterministic", 5, v)
         low, high = (-20, 20) if "wind" in v else (0, np.quantile(truth, 0.995)) if "humid" in v else np.quantile(truth, [0.005, 0.995])
         world(row[0], truth, colours, low, high)
         colour_bar(fig, world(row[1], forecast, colours, low, high), row[:2])
@@ -235,7 +235,7 @@ def maps() -> None:
     fig, axes = plt.subplots(5, 4, figsize=(6.5, 5.0), constrained_layout=True)
     for row, v in zip(axes, FIELDS):
         for ax, day in zip(row, (1, 3, 5, 10)):  # one lead time each
-            im = world(ax, show("single", day, v) - show("era5", day, v), DIVERGING, -FIELDS[v][3], FIELDS[v][3])
+            im = world(ax, show("deterministic", day, v) - show("era5", day, v), DIVERGING, -FIELDS[v][3], FIELDS[v][3])
         colour_bar(fig, im, row)
         row[0].set_ylabel(FIELDS[v][0])
     for ax, day in zip(axes[0], (1, 3, 5, 10)):
@@ -266,7 +266,7 @@ UNITS = {"Z500": (1, "m$^2$/s$^2$", ".1f"), "T850": (1, "K", ".2f"), "Q700": (10
 def raw_tables() -> None:
     """Raw RMSE and CRPS of all models for eight variables; the best value of each column is bold."""
     days = (1, 3, 5, 7, 10)
-    for file, metric, first, models in (("rmse_rows.tex", "rmse", ("IFS-HRES", "official:hres"), SINGLE), ("crps_rows.tex", "crps", ("IFS-ENS", "official:ens"), MEMBERS)):
+    for file, metric, first, models in (("rmse_rows.tex", "rmse", ("IFS-HRES", "official:hres"), DET_FILES), ("crps_rows.tex", "crps", ("IFS-ENS", "official:ens"), MEMBERS)):
         values = {m: table(f, metric, days) for m, f in [first, *models.items()]}
         lines = []
         for k in range(0, 8, 2):  # two variables next to each other
