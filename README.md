@@ -114,14 +114,15 @@ reads all passes `loop_highway`. These names are part of the checkpoints and sta
 | Step | Command | Size |
 |:--|:--|:--|
 | Data | `loocas download train --data-dir data/era5` | 570 GB (1979–2021) |
-| Statistics | `loocas stats --data-dir data/era5 --out data/era5/stats.npz` | |
+| Statistics (optional, the file is included) | `loocas stats --data-dir data/era5 --out data/era5/stats.npz` | |
 | Training | `torchrun --standalone --nproc_per_node=4 -m loocas train --data-dir data/era5 --out-dir runs/loocas` | see below |
 | References | `loocas download reference --ref-dir data/reference` | |
 | Evaluation | `torchrun --standalone --nproc_per_node=4 -m loocas evaluate --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --data-dir data/era5 --ref-dir data/reference --out-dir results/ensemble` | |
 
 **Normalisation constants.** Every checkpoint holds its own: mean and standard deviation of the 69 variables, and of their changes over 12 and
 24 hours, as tensors named `stats.*`. Forecasts, evaluation and training with `--init` read them from there, so nothing else is needed. Only
-training from scratch reads `data/era5/stats.npz`, which `loocas stats` computes from the training years.
+training from scratch reads `stats.npz` in the data folder. `data/era5/stats.npz` is part of this repository and has the same numbers (1979–2018);
+copy it if your data is in another folder.
 
 Measured GPU-hours on A100 (40 GB), four GPUs in parallel:
 

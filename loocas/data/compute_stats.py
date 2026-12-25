@@ -2,7 +2,7 @@
 
     python -m loocas.data.compute_stats --data-dir data/era5 --out data/era5/stats.npz
 
-The released checkpoints already contain these numbers. You need this only to train from scratch.
+The released checkpoints and data/era5/stats.npz already contain these numbers. You need this only for other data or other years.
 """
 from __future__ import annotations
 

@@ -34,7 +34,7 @@ uv run python -m unittest tests.test_turbo    # needs an NVIDIA GPU
 - 2019 is for choices, 2020 is only for the final test. Never tune anything on 2020.
 - State tensors are (batch, 69, 128, 256), latitude from south to north, longitude from 0. The variable order is `config.VARIABLES`.
 - Normalisation constants are stored in every checkpoint as `stats.*` (`data/stats.py`, `model/checkpoint.py`). Always use the ones of the checkpoint;
-  `stats.npz` is only for training from scratch.
+  `data/era5/stats.npz` has the same numbers and is only for training from scratch.
 - Say "deterministic forecast" for the forecast without noise, not "single forecast".
 - Parameter names are part of the checkpoint format. Do not rename them.
 - A change to `model/` also needs the same change in `inference/turbo/engine.py`; `tests/test_turbo.py` compares the two.

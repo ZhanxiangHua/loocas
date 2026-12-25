@@ -108,13 +108,12 @@ uv run loocas evaluate --checkpoint checkpoints/loocas-ensemble.safetensors --me
 
 ```bash
 uv run loocas download train --data-dir data/era5                          # 1979-2021, 570 GB; one process per range of years is faster
-uv run loocas stats --data-dir data/era5 --out data/era5/stats.npz
 uv run torchrun --standalone --nproc_per_node=4 -m loocas train --data-dir data/era5 --out-dir runs/loocas
 ```
 
 - This runs all stages. `configs/loocas.yaml` explains every setting; `--set stage.setting=value` changes one.
 - Only the ensemble, from our weights: add `--init checkpoints/loocas-rollout.safetensors --stages noise_warmup ensemble ensemble_rollout`.
-- Normalisation constants are inside every checkpoint (tensors `stats.*`). `stats.npz` is read only when training starts from scratch, without `--init`.
+- Normalisation constants are inside every checkpoint (tensors `stats.*`). `data/era5/stats.npz` in the repository has the same numbers and is read only when training starts from scratch, without `--init`. If the data is in another folder, copy the file there. `loocas stats` computes it again, for example for other training years.
 - With a time limit (batch systems), add `--hours 11.5` and run the same command again until every stage is finished.
 - `batch` is per GPU. With fewer GPUs, raise `steps` by the same factor to see as much data. The results will not be identical.
 

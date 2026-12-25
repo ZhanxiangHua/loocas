@@ -5,7 +5,10 @@ __pycache__/
 build/
 dist/
 # data and results are large and can be made again
-/data/
+/data/*
+!/data/era5/
+/data/era5/*
+!/data/era5/stats.npz
 /runs/
 /results/
 *.zarr/
