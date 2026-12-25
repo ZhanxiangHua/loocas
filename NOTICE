@@ -30,6 +30,7 @@ Papers
 
 Data
   The weights were trained on ERA5 (Hersbach et al. 2020, https://doi.org/10.1002/qj.3803), obtained through WeatherBench 2.
+  Forecasts from other dates read ERA5 from ARCO-ERA5 (Carver and Merose 2023, https://github.com/google-research/arco-era5).
   ERA5: (c) ECMWF, Copernicus Climate Change Service, licensed under CC BY 4.0, modified (regridded). Neither the European Commission nor ECMWF is responsible for
   any use that may be made of the Copernicus information or data it contains.
 

@@ -2,12 +2,14 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import torch
 
 from loocas.evaluation.evaluate import every_nth
 from loocas.config import STEPS, ModelConfig, steps_to
+from loocas.data.download import coarsen_2x, quarter_degree_weights, recent_times
 from loocas.data.stats import KEYS, Normalizer
 from loocas.data.store import ERA5Store, check_times, forecast_starts, times_of_year
 from loocas.evaluation.metrics import fair_crps
@@ -133,6 +135,19 @@ class TestNumbers(unittest.TestCase):
                 check_times([np.datetime64(time)], times, "the archive")
         with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "no data for this year"):
             open_start(np.datetime64("2020-01-01T00"), Path(folder))
+
+    def test_recent_era5(self):
+        """The conversion from 0.25 degrees keeps constant fields and positions, and the archive ends where its attributes say."""
+        lat, lon = quarter_degree_weights()
+        self.assertEqual((lat.shape, lon.shape), ((256, 721), (512, 1440)))
+        self.assertTrue(np.allclose(lat.sum(1), 1) and np.allclose(lon.sum(1), 1) and np.allclose(lon.sum(0), 512 / 1440))
+        rows, columns = np.deg2rad(-90 + 0.25 * np.arange(721)), np.deg2rad(0.25 * np.arange(1440))
+        x = coarsen_2x(lat @ (np.sin(rows)[:, None] + np.cos(rows)[:, None] * np.sin(columns)) @ lon.T)
+        rows, columns = np.deg2rad(-90 + (np.arange(128) + 0.5) * 180 / 128), np.deg2rad(np.arange(256) * 360 / 256)
+        self.assertLess(np.abs(x - np.sin(rows)[:, None] - np.cos(rows)[:, None] * np.sin(columns))[2:-2].max(), 1e-3)  # at the poles, the mean of a cell is not its centre
+        archive = SimpleNamespace(attrs={"valid_time_start": "2026-09-01", "valid_time_stop": "2026-09-30", "valid_time_stop_era5t": "2026-12-19"})
+        times, final = recent_times(archive)
+        self.assertEqual((times[-1], final), (np.datetime64("2026-12-19T18"), np.datetime64("2026-09-30")))
 
     def test_every_nth(self):
         """A part of the year has as many 00 UTC as 12 UTC starts."""

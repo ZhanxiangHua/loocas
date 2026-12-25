@@ -33,6 +33,8 @@ uv run python -m unittest tests.test_turbo    # needs an NVIDIA GPU
 
 - 2019 is for choices, 2020 is only for the final test. Never tune anything on 2020.
 - State tensors are (batch, 69, 128, 256), latitude from south to north, longitude from 0. The variable order is `config.VARIABLES`.
+- Online starting states (`OnlineStore` in `data/store.py`) come from WeatherBench 2 (1959 to 2021) or ARCO-ERA5 (1940 until about a week ago). If a date is
+  not available, tell the user which period is; do not switch to another date without asking.
 - Normalisation constants are stored in every checkpoint as `stats.*` (`data/stats.py`, `model/checkpoint.py`). Always use the ones of the checkpoint;
   `data/era5/stats.npz` has the same numbers and is only for training from scratch.
 - Say "deterministic forecast" for the forecast without noise, not "single forecast".

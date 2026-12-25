@@ -8,14 +8,17 @@ the climatology on the 1.5 degree WeatherBench grid, and the official scores of 
 
 Data: WeatherBench 2 (Rasp et al. 2024, https://arxiv.org/abs/2308.15560, https://github.com/google-research/weatherbench2),
 made from ERA5 (Hersbach et al. 2020, Copernicus Climate Change Service). Reading the archive needs no account.
+Forecasts from dates that WeatherBench 2 does not have start from ARCO-ERA5 (Carver and Merose 2023,
+https://github.com/google-research/arco-era5), which is also public and ends about a week ago.
 """
 from __future__ import annotations
 
 import argparse
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 
 import numpy as np
 
@@ -24,6 +27,7 @@ from loocas.data.store import times_of_year
 
 BUCKET = "gs://weatherbench2"
 ERA5_FINE = f"{BUCKET}/datasets/era5/1959-2022-6h-512x256_equiangular_conservative.zarr"
+ERA5_RECENT = "gs://gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3"
 ERA5_REFERENCE = f"{BUCKET}/datasets/era5/1959-2023_01_10-6h-240x121_equiangular_with_poles_conservative.zarr"
 CLIMATOLOGY = f"{BUCKET}/datasets/era5-hourly-climatology/1990-2019_6h_240x121_equiangular_with_poles_conservative.zarr"
 OFFICIAL_SCORES = f"{BUCKET}/benchmark_results"
@@ -47,6 +51,21 @@ def open_archive(uri: str):
     """Open a public WeatherBench 2 dataset with latitudes from south to north."""
     import xarray as xr
     return xr.open_zarr(uri, storage_options={"token": "anon"}).sortby("latitude")
+
+
+def open_recent():
+    """Open ARCO-ERA5: hourly, 0.25 degrees with both poles, latitudes from north to south."""
+    import xarray as xr
+    return xr.open_zarr(ERA5_RECENT, storage_options={"token": "anon"}, chunks=None)
+
+
+def recent_times(ds) -> Tuple[np.ndarray, np.datetime64]:
+    """All 6-hourly times for which ARCO-ERA5 has data, and the last day of the final ERA5. Later days are preliminary (ERA5T).
+
+    The time axis of the archive goes on to 2050 without data, so its attributes tell where the data end.
+    """
+    first, final, last = (np.datetime64(ds.attrs[k], "D") for k in ("valid_time_start", "valid_time_stop", "valid_time_stop_era5t"))
+    return np.arange(first.astype("datetime64[h]"), (last + 1).astype("datetime64[h]"), np.timedelta64(6, "h")), final
 
 
 def load(ds, tries: int = 5):
@@ -79,6 +98,38 @@ def read_states(ds, times: np.ndarray) -> np.ndarray:
     surface = [coarsen_2x(block[v].transpose("time", "latitude", "longitude").values)[:, None] for v in SURFACE_VARS]
     upper = [coarsen_2x(block[v].transpose("time", "level", "latitude", "longitude").values) for v in UPPER_VARS]
     states = np.concatenate(surface + upper, axis=1)
+    assert np.isfinite(states).all(), f"missing values between {times[0]} and {times[-1]}"
+    return states
+
+
+def quarter_degree_weights() -> Tuple[np.ndarray, np.ndarray]:
+    """Area-preserving averages from the 721 x 1440 grid of ERA5 to 256 x 512 cells, as in WeatherBench 2: (256, 721) and (512, 1440).
+
+    A weight is the share of the new cell that the old cell covers. The first and the last old row are half cells at the poles.
+    """
+    edge = lambda x: np.sin(np.deg2rad(np.clip(x, -90.0, 90.0)))
+    old, new = edge(-90.125 + 0.25 * np.arange(722)), edge(-90.0 + 180.0 / 256 * np.arange(257))
+    lat = np.clip(np.minimum(new[1:, None], old[None, 1:]) - np.maximum(new[:-1, None], old[None, :-1]), 0.0, None)
+    width, centre = 360.0 / 512, lambda n: np.arange(n) * 360.0 / n
+    distance = np.abs((centre(512)[:, None] - centre(1440)[None] + 180.0) % 360.0 - 180.0)  # both kinds of cells are centred on 0 degrees
+    lon = np.clip((width + 0.25) / 2 - distance, 0.0, 0.25)
+    return lat / lat.sum(1, keepdims=True), lon / lon.sum(1, keepdims=True)
+
+
+def read_recent_states(ds, times: np.ndarray) -> np.ndarray:
+    """ARCO-ERA5 at `times` on our grid, (len(times), 69, 128, 256). One time is a download of several hundred MB."""
+    lat, lon = quarter_degree_weights()
+
+    def one(job) -> np.ndarray:
+        """One variable at one time, (levels, 128, 256)."""
+        name, time = job
+        x = load(ds[name].sel(time=time.astype("datetime64[ns]"))).sel(**({"level": PRESSURE_LEVELS} if name in UPPER_VARS else {})).values
+        x = x[..., ::-1, :].astype(np.float64).reshape(-1, 721, 1440)     # from south to north
+        return coarsen_2x(lat @ x @ lon.T)
+
+    jobs = [(name, time) for time in times for name in SURFACE_VARS + UPPER_VARS]
+    with ThreadPoolExecutor(4) as pool:
+        states = np.concatenate(list(pool.map(one, jobs))).reshape(len(times), len(VARIABLES), GRID_LAT, GRID_LON)
     assert np.isfinite(states).all(), f"missing values between {times[0]} and {times[-1]}"
     return states
 

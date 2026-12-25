@@ -34,9 +34,11 @@ Ask before you start a download over 10 GB or a training run, and say how large 
 uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --start 2020-01-01T00 --out forecast.nc
 ```
 
-- Without `--data-dir`, the starting states come from the public WeatherBench archive. No account is needed. It holds ERA5 from 1959-01-01T00 to
-  2021-12-31T18, every 6 hours, and a forecast needs its start and the 12 hours before. For other dates the command stops with a message. Tell the
-  user that the date is not available there; do not replace it by another date without asking. Recent dates need other data, see below.
+- Without `--data-dir`, the starting states come from public archives of ERA5, every 6 hours. No account is needed. WeatherBench 2 is used from 1959 to 2021,
+  and ARCO-ERA5 for other dates from 1940 until about a week ago. Both give the same states on our grid.
+- For today or a future date there is no ERA5 yet. The command then stops and names the period that is available. Tell the user, and offer the last
+  available start; do not replace the date without asking.
+- The last two to three months are preliminary ERA5 (ERA5T), and the command says so. Our scores are for 2020; the skill for later years has not been measured.
 - `--members 0` with the deterministic checkpoint gives a deterministic forecast. That also works on a CPU, but more slowly.
 - The file has mean and spread. `--all-members` writes every member. `--variables` takes names such as `geopotential_500`.
 - `--engine turbo` is faster on NVIDIA GPUs. Its first forecast includes compilation, so it pays off for many forecasts.
@@ -56,7 +58,7 @@ for lead_hours, states in model.run(store, store.index_of(start), members=50):  
     print(lead_hours, states.mean(0).shape)
 ```
 
-To start from other data, write a class with the methods of `OnlineStore`: `index_of`, `hours`, `read` and `__len__`. `read` returns
+To start from other data, such as an operational analysis of today, write a class with the methods of `OnlineStore`: `index_of`, `hours`, `read` and `__len__`. `read` returns
 (n, 69, 128, 256) float32 in the order of `loocas.config.VARIABLES`, latitude from south to north. The model was trained on ERA5;
 its skill with other analyses has not been measured.
 
@@ -132,7 +134,7 @@ uv run torchrun --standalone --nproc_per_node=4 -m loocas train --data-dir data/
 ## Common problems
 
 - `nvcc` failed or not found: only V100 GPUs need the CUDA compiler for the turbo engine. Use `--engine standard`.
-- Credential errors while downloading: remove Google Cloud settings from the environment. The archive is public.
+- Credential errors while downloading: remove Google Cloud settings from the environment. The archives are public.
 - Scores differ slightly from ours: GPU type and batch size change the rounding, and a chaotic system amplifies it at long lead times.
 
 ## Limits to tell the user about

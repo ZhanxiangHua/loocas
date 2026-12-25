@@ -30,8 +30,9 @@ uv run loocas forecast --checkpoint checkpoints/loocas-deterministic.safetensors
 uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --start 2020-01-01T00 --out ensemble.nc --engine turbo
 ```
 
-The starting states are downloaded from the public WeatherBench archive (no account needed). It holds ERA5 from 1959 to the end of 2021; for other
-dates the command stops and says which period is available. The first forecast with `--engine turbo` is slower because it compiles, so the engine
+The starting states are downloaded from public archives, and no account is needed: WeatherBench 2 for 1959 to 2021, and
+[ARCO-ERA5](https://github.com/google-research/arco-era5) for other dates from 1940 until about a week ago. If a date is not available, the command
+stops and says which period is. ERA5 of the last two to three months is preliminary and may still change a little. The first forecast with `--engine turbo` is slower because it compiles, so the engine
 pays off when one Python process makes many forecasts, as in `loocas evaluate` or with `Forecaster(..., engine="turbo")`; see
 [skills/loocas](skills/loocas/SKILL.md).
 

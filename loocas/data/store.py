@@ -94,17 +94,26 @@ def forecast_starts(store: ERA5Store, year: int, every_hours: int = 12) -> List[
 
 
 class OnlineStore:
-    """A few ERA5 states straight from the public archive, with the same methods as `ERA5Store`. For forecasts from a few start times."""
+    """A few ERA5 states straight from a public archive, with the same methods as `ERA5Store`. For forecasts from a few start times.
+
+    WeatherBench 2 is used if it has all times (1959 to 2021), because the model was trained on it. Otherwise ARCO-ERA5 is used, which
+    starts in 1940 and ends about a week ago.
+    """
 
     def __init__(self, times: Sequence[np.datetime64]) -> None:
-        """`times`: 6-hourly times in order. A ValueError says so if the archive lacks one. States are downloaded when `read` is called."""
-        from loocas.data.download import ERA5_FINE, open_archive
-        self.times, self._archive = np.array(times, dtype="datetime64[h]"), open_archive(ERA5_FINE)
-        check_times(self.times, self._archive.time.values, "the online archive")
+        """`times`: 6-hourly times in order. A ValueError says so if no archive has them. States are downloaded when `read` is called."""
+        from loocas.data.download import ERA5_FINE, open_archive, open_recent, read_recent_states, read_states, recent_times
+        self.times = np.array(times, dtype="datetime64[h]")
+        self._archive, self._read = open_archive(ERA5_FINE), read_states
+        if not np.isin(self.times, self._archive.time.values.astype("datetime64[h]")).all():
+            self._archive, self._read = open_recent(), read_recent_states
+            available, final = recent_times(self._archive)
+            check_times(self.times, available, "the online archive")
+            kind = "ERA5" if self.times[-1].astype("datetime64[D]") <= final else "preliminary ERA5, which may still change a little,"
+            print(f"starting from {kind} of the ARCO-ERA5 archive", flush=True)
 
     index_of, hours, __len__ = ERA5Store.index_of, ERA5Store.hours, ERA5Store.__len__
 
     def read(self, indices: Sequence[int]) -> np.ndarray:
         """Download the states at `indices` and convert them to our grid."""
-        from loocas.data.download import read_states
-        return read_states(self._archive, self.times[list(indices)])
+        return self._read(self._archive, self.times[list(indices)])
