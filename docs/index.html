@@ -5,104 +5,360 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loocas: a looped Transformer for global weather forecasts</title>
 <meta name="description" content="Two Transformer blocks, applied four times. Ensemble weather forecasts to 14 days with 9.9 million parameters.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%231d5fb8' stroke-width='5' stroke-dasharray='58 18'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23c4530f'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light;--page:#f7f8fa;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e3e5e8;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--soft:#e8f1fc;--mid:#efefef;--good:37,125,224;--bad:236,70,71}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--soft:#16283d;--mid:#383838;--good:51,140,237;--bad:235,98,99}}
+@font-face{font-family:Archivo;src:url(fonts/archivo.woff2) format("woff2");font-weight:300 800;font-stretch:62% 125%;font-display:swap}
+:root{color-scheme:light;--page:#dfe8ea;--surface:#fafcfb;--ink:#14263a;--ink2:#51616f;--line:#cbd6da;--accent:#1d5fb8;--on-accent:#fff;--noise:#b84a0c;--s1:#1f6fd0;--s2:#e0641f;--s3:#009a7b;--s4:#b98200;--s5:#d2558a;--good:31,111,208;--bad:214,62,60;--shade:20,38,58}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0d1925;--surface:#142433;--ink:#e6eef1;--ink2:#9db0bd;--line:#2b3f50;--accent:#6fb0ff;--on-accent:#0d1925;--noise:#f58a4b;--s1:#4b9cf5;--s2:#ee7433;--s3:#12b592;--s4:#d79a1c;--s5:#ea6a9f;--good:70,150,245;--bad:235,98,99;--shade:0,0,0}}
+.night{color-scheme:dark;--page:#0a1520;--surface:#101f2d;--ink:#e6eef1;--ink2:#a0b3c0;--line:#2b3f50;--accent:#6fb0ff;--on-accent:#0a1520;--noise:#ff8d47;--shade:0,0,0;background:var(--page);color:var(--ink)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:960px;margin:0 auto;padding:56px 20px 80px}
-h1{font-size:clamp(40px,8vw,64px);line-height:1;margin:0 0 16px;letter-spacing:-.03em}
-h2{font-size:26px;margin:64px 0 10px;letter-spacing:-.01em}
-h3{font-size:16px;margin:0 0 2px}
-p{max-width:68ch;margin:0 0 14px}
-.lead{font-size:20px;line-height:1.5}
-.muted{color:var(--ink2);font-size:14px}
-a{color:var(--s1)}
-nav{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 0}
-nav a{padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);text-decoration:none}
-nav a:first-child{background:var(--s1);border-color:var(--s1);color:#fff}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:36px 0 0}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}
-.tiles .card{margin:0}
-.big{font-size:30px;font-weight:650;line-height:1.2}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
-.two .card{margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.6 Archivo,system-ui,sans-serif}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(56px,8vw,104px);line-height:.88;font-weight:760;font-stretch:122%;letter-spacing:-.045em}
+h2{font-size:clamp(30px,3.6vw,46px);line-height:1.04;font-weight:700;font-stretch:112%;letter-spacing:-.025em;text-wrap:balance}
+h3{font-size:18px;line-height:1.3;font-weight:680}
+.muted{color:var(--ink2);font-size:14.5px;line-height:1.5}
+
+/* header */
+header{position:fixed;inset:0 0 auto;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px clamp(16px,4vw,56px)}
+header a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:8px 0}
+header a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+header nav{display:flex;gap:clamp(14px,2.4vw,32px)}
+.brand{display:flex;gap:10px;align-items:center;font-stretch:115%;font-weight:740!important}
+.brand svg{width:24px;height:24px}
+
+/* the opening: the loop at work */
+.machine{position:relative;height:100vh;height:100svh;min-height:640px;overflow:hidden;background:radial-gradient(ellipse 60% 70% at 65% 44%,#15304a,var(--page) 75%)}
+.machine canvas{position:absolute;inset:0;width:100%;height:100%}
+#machine-lines{touch-action:pan-y;cursor:grab}
+#machine-lines:active{cursor:grabbing}
+.title{position:absolute;left:clamp(16px,4vw,56px);top:max(100px,15svh);width:min(400px,34vw);pointer-events:none}
+.title>*+*{margin-top:22px}
+.title a{pointer-events:auto}
+.title .lead{font-size:clamp(17px,1.5vw,21px);line-height:1.45}
+.panel{position:absolute;left:clamp(16px,4vw,56px);right:clamp(16px,4vw,56px);bottom:22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 40px;align-items:end}
+#caption{font-size:clamp(18px,1.9vw,25px);line-height:1.3;font-weight:620;max-width:34ch;min-height:2.6em;display:flex;align-items:flex-end;transition:opacity .18s}
+.counts{display:flex;gap:36px;margin:0}
+.counts dt{font-size:14px;color:var(--ink2);line-height:1.3}
+.counts dd{margin:2px 0 0;font-size:30px;line-height:1.1;font-weight:700;font-stretch:108%;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{grid-column:1/-1;display:flex;gap:4px;align-items:stretch}
+.track button{font:600 14px/1.2 Archivo,sans-serif;color:var(--ink2);background:none;border:0;border-top:3px solid var(--line);padding:9px 4px 8px 0;min-height:44px;flex:1;text-align:left;cursor:pointer}
+.track button:hover{color:var(--ink)}
+.track button[aria-current=true]{color:var(--ink);border-top-color:var(--accent)}
+.track #machine-play{flex:0 0 76px;border:1.5px solid var(--ink);color:var(--ink);text-align:center;padding:0;margin-right:12px}
+
+/* speed: the race and the first figure of the paper */
+.speed{padding:104px clamp(16px,4vw,56px) 0}
+.inner{max-width:1240px;margin:0 auto}
+.speed .facts{margin-top:36px}
+.race-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:end;margin-top:76px}
+.race-head h3{font-size:26px;font-stretch:108%;letter-spacing:-.015em;grid-column:1}
+.race-head p{grid-column:1;color:var(--ink2);max-width:62ch}
+.race-head .button{grid-column:2;grid-row:1/3;background:none;font-family:inherit;cursor:pointer}
+.race-head .button:hover{background:var(--ink)}
+#race-clock{grid-column:1/-1;margin-bottom:12px;font-size:34px;line-height:1.2;font-stretch:108%;margin-top:14px}
+.lane{display:grid;grid-template-columns:190px minmax(0,1fr) 190px;gap:4px 24px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.lane b{font-size:19px;display:block;line-height:1.25}
+.lane canvas{width:100%;height:78px;display:block}
+.lane .state{font-weight:680;font-size:18px;line-height:1.3;font-variant-numeric:tabular-nums}
+.lane .state small,.lane>div small{display:block;font-size:14.5px;font-weight:500;color:var(--ink2)}
+.lane.ours b,.lane.ours .state{color:var(--accent)}
+.figure-one .race-head{margin-top:84px}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:28px 40px;margin:26px 0 14px}
+.panels figure{margin:0}
+.panels figcaption{font-weight:640;margin-bottom:10px}
+.ticker{font-size:15px;line-height:1.45;color:var(--ink2);max-width:36ch}
+.ticker b{color:var(--ink);font-size:21px;font-variant-numeric:tabular-nums}
+.ticker>i{display:block;height:3px;background:var(--line);margin-top:9px}
+.ticker>i i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
+[data-preprint] .soon{font-weight:560;color:var(--ink2);border-style:dashed}
+.muted [data-preprint] .button{border:0;padding:0;font-size:inherit;text-decoration:underline}
+.muted [data-preprint] .soon{text-decoration:none}
+
+/* the film of the design */
+.film{padding:112px clamp(16px,4vw,56px) 120px;scroll-margin-top:-40px}
+.film>*{max-width:1240px;margin-left:auto;margin-right:auto}
+.film-head p{margin-top:14px;font-size:19px;color:var(--ink2);max-width:56ch}
+.screen{margin-top:36px;background:#0e1c29;border:1.5px solid var(--line)}
+#film{display:block;width:100%;aspect-ratio:2.084;max-height:max(400px,calc(100svh - 330px))}
+#film-caption{padding:18px 28px;font-size:clamp(17px,1.7vw,22px);line-height:1.4;font-weight:560;min-height:calc(2.8em + 36px);border-top:1.5px solid var(--line);display:flex;align-items:center}
+.film-bar{display:flex;align-items:center;gap:16px;padding:0 28px 18px}
+.film-bar button{font:600 15px/1.2 Archivo,sans-serif;color:var(--ink);background:none;border:1.5px solid var(--ink);min-height:44px;padding:0 14px;cursor:pointer}
+#film-play{width:84px;flex:none}
+#film-back,#film-next,#film-speed{width:48px;padding:0;flex:none}
+#film-back+#film-next{margin-left:-10px}
+#film-clock{font-size:14.5px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pipe{list-style:none;margin:0;padding:16px 28px 14px;display:flex;border-bottom:1.5px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.pipe li{flex:1 0 auto;position:relative;padding-top:20px}
+.pipe button{font:600 14.5px/1.2 Archivo,sans-serif;color:var(--ink2);background:none;border:0;border-top:3px solid var(--line);width:100%;min-height:40px;padding:8px 10px 6px 0;text-align:left;cursor:pointer;white-space:nowrap}
+.pipe button:hover{color:var(--ink)}
+.pipe .past button{border-top-color:#3a6da8}
+.pipe button[aria-current=true]{color:var(--ink);border-top-color:var(--accent)}
+.pipe .loop::before{content:"";position:absolute;left:0;right:0;top:10px;border-top:1.5px dashed #5aa2ff}
+.pipe .loop.first::after{content:"loop, 4 passes";white-space:nowrap;position:absolute;left:0;top:0;background:#0e1c29;padding-right:8px;font-size:13px;line-height:20px;font-weight:600;color:#5aa2ff}
+.film details{margin-top:22px}
+.film>.muted{margin-top:12px}
+
+/* the journey: one globe stays, the stops scroll over it */
+.journey{position:relative}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#lines{touch-action:pan-y;cursor:grab}
+#lines:active{cursor:grabbing}
+.stops{position:relative;margin-top:-100vh;margin-top:-100svh;pointer-events:none}
+.stop{min-height:135vh;display:flex;align-items:center;padding:88px clamp(16px,4vw,56px) 60px}
+.stop:last-child{min-height:120vh}
+.plate{pointer-events:auto;width:min(500px,100%);background:var(--surface);padding:34px 32px 28px;position:relative;border:1.5px solid var(--ink);box-shadow:0 24px 50px -28px rgba(var(--shade),.55)}
+/* scale border of a map: black and white pieces along the top and bottom edge */
+.plate::before,.plate::after{content:"";position:absolute;left:0;right:0;height:7px;background:repeating-linear-gradient(90deg,var(--ink) 0 40px,transparent 40px 80px)}
+.plate::before{top:0;border-bottom:1.5px solid var(--ink)}
+.plate::after{bottom:0;border-top:1.5px solid var(--ink)}
+.plate>*+*{margin-top:16px}
+.plate .lead{font-size:19px;line-height:1.5}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.button{display:inline-block;padding:11px 18px;border:1.5px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:640;font-size:15.5px;line-height:1.3}
+.button:hover{background:var(--ink);color:var(--surface)}
+.button.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.button.main:hover{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.dial{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:12px}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.when{font-weight:680;font-variant-numeric:tabular-nums}
+.dial button,select{font:inherit;font-size:15px;font-weight:600;color:var(--ink);background:transparent;border:1.5px solid var(--ink);padding:7px 13px;min-height:40px;cursor:pointer;border-radius:0}
+select{background:var(--surface)}
+.dial button:hover{background:rgba(var(--good),.12)}
+.dial button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.pair{display:flex}
+.pair button+button{border-left:0}
+.play{width:76px}
+input[type=range]{flex:1;min-width:140px;height:28px;accent-color:var(--accent);margin:0}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin:0 7px 0 0;vertical-align:-3px}
+.key{display:inline-block;width:22px;height:4px;margin-right:7px;vertical-align:middle}
+.legendbox{position:absolute;right:clamp(16px,4vw,56px);bottom:24px;background:var(--surface);border:1.5px solid var(--ink);padding:9px 14px 10px;width:290px;font-size:13.5px;line-height:1.35;pointer-events:none}
+.legendbox div{height:9px;margin:7px 0 4px}
+.legendbox p{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+
+/* below the globe */
+main{position:relative;background:var(--surface)}
+main::before{content:"";position:absolute;inset:0 0 auto;height:7px;background:repeating-linear-gradient(90deg,var(--ink) 0 40px,transparent 40px 80px);border-bottom:1.5px solid var(--ink)}
+.wrap{max-width:1120px;margin:0 auto;padding:96px clamp(16px,4vw,40px) 80px}
+.wrap>section+section{margin-top:112px}
+.wrap p{max-width:68ch}
+section>h2+p,section>p+p{margin-top:16px}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);border-top:1.5px solid var(--ink);margin:0}
+.facts div{padding:18px 18px 0 0}
+.facts dt{font-size:clamp(34px,4.6vw,58px);line-height:1;font-weight:720;font-stretch:112%;letter-spacing:-.035em;white-space:nowrap}
+.facts dd{margin:10px 0 0;line-height:1.4;font-size:15.5px}
+.chart{border-top:1px solid var(--line);margin-top:44px;padding-top:22px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:0 48px}
 svg{display:block;width:100%;height:auto;overflow:visible}
-svg text{fill:var(--ink2);font:12px system-ui,sans-serif}
-svg .strong{fill:var(--ink);font-weight:600}
-.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin:8px 0}
-.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
-select{font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+svg text{fill:var(--ink2);font:12.5px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+svg .strong{fill:var(--ink);font-weight:680}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:12px 0}
+.legend i{display:inline-block;width:16px;height:4px;margin-right:7px;vertical-align:middle}
 .scroll{overflow-x:auto;padding-bottom:4px}
-table{border-collapse:collapse;font-size:13px;width:100%}
+table{border-collapse:collapse;font-size:13.5px;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
-#card td.c{padding:0;height:22px;min-width:34px;border:1px solid var(--surface);text-align:center;font-size:11px}
-details{margin-top:10px;font-size:14px}
-pre{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
-#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;line-height:1.45;padding:7px 10px;border-radius:7px;opacity:0;z-index:9;white-space:pre}
+#card{margin-top:14px}
+#card td.c{padding:0;height:25px;min-width:36px;border:1px solid var(--surface);text-align:center;font-size:12px}
+details{margin-top:12px;font-size:14.5px}
+summary{cursor:pointer}
+.figure{background:#fff;border:1.5px solid #14263a;margin-top:32px;padding:10px}
+.figure img{display:block;width:100%;min-width:760px;height:auto}
+pre{background:#14263a;color:#e6eef1;padding:22px 24px;overflow-x:auto;font-size:14px;line-height:1.65;margin:26px 0;position:relative}
+#copy{font:inherit;font-weight:600;font-size:15px}
+footer{border-top:1.5px solid var(--ink);margin-top:112px;padding-top:22px}
+footer p+p{margin-top:10px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.45;padding:7px 10px;opacity:0;z-index:9;white-space:pre}
+
+@media (max-width:860px){
+  body{font-size:16px}
+  .machine{min-height:680px}
+  .title{top:48%;width:auto;right:16px}
+  .title>*+*{margin-top:12px}
+  .title .links{display:none}
+  .title .ticker{font-size:13.5px}
+  .title .ticker b{font-size:16px}
+  .speed{padding-top:72px}
+  .lane{grid-template-columns:1fr auto;padding:14px 0}
+  .lane canvas{grid-column:1/-1;grid-row:2}
+  .lane .state{text-align:right}
+  .race-head{margin-top:56px}
+  .race-head .button{grid-column:1;grid-row:auto;justify-self:start;margin-top:8px}
+  .panel{grid-template-columns:1fr;gap:12px;bottom:14px}
+  #caption{font-size:17px}
+  .counts{gap:22px}
+  .counts dd{font-size:22px}
+  .track .long{display:none}
+  .film{padding-top:80px;padding-bottom:80px}
+  #film{aspect-ratio:.95;max-height:none}
+  .pipe{padding:12px 16px 10px}
+  .film-bar{flex-wrap:wrap}
+  .film-bar input{order:-1;flex:1 0 100%}
+  #film-clock{margin-right:auto;font-size:14px}
+  .film-bar{gap:10px}
+  #film-play{width:72px}
+  #film-back,#film-next,#film-speed{width:42px}
+  #film-back+#film-next{margin-left:-4px}
+  #film-caption{padding:14px 16px;min-height:calc(5.6em + 28px)}
+  .film-bar{padding:0 16px 14px}
+  .stop,.stop:first-child{align-items:flex-end;padding:46svh 12px 16px;min-height:100svh}
+  .stop+.stop{padding-top:75svh}
+  .plate{padding:26px 20px 22px;margin:0 auto}
+  .plate .lead{font-size:17px}
+  .legendbox{display:none}
+  header nav a:nth-child(2),header nav a:nth-child(4),header nav a:nth-child(5){display:none}
+  .facts{grid-template-columns:1fr 1fr;row-gap:20px}
+  .wrap{padding-top:64px}
+  .wrap>section+section,footer{margin-top:80px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<main>
+<header class="night">
+<a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="58 18"/><circle cx="16" cy="16" r="4" fill="var(--noise)"/></svg>Loocas</a>
+<nav aria-label="Page"><a href="#speed">Speed</a><a href="#design">Design</a><a href="#forecasts">Examples</a><a href="#results">Results</a><a href="#try">Try it</a><a href="https://github.com/OWNER/loocas">GitHub</a></nav>
+</header>
+
+<section class="machine night" id="top" aria-label="Loocas">
+<canvas id="machine-points" aria-hidden="true"></canvas>
+<canvas id="machine-lines" role="img" aria-label="Animation: the globe breaks into 8,192 tokens. They fly through an entry block, four times around a ring with block A, block B, a 3 by 3 convolution and noise, and through an exit block. They land on the globe as the weather 12 hours later."></canvas>
+<div class="title">
 <h1>Loocas</h1>
-<p class="lead">Global weather forecasts from a Transformer with two blocks, applied four times. One small network of 9.9 million parameters gives deterministic and ensemble forecasts for 14 days.</p>
+<p class="lead">A weather model that loops. Two Transformer blocks, applied four times, forecast the whole globe with 9.9 million parameters.</p>
+<div class="links"><a class="button main" href="https://github.com/OWNER/loocas">Code and weights</a><a class="button" href="#design">Watch how it works</a><span data-preprint></span></div>
+<p class="ticker">Since you opened this page, one A100 GPU could have finished <b id="ticker">0</b> <span id="ticker-word">ensembles</span> of 50 ten-day forecasts.<i><i id="ticker-bar"></i></i></p>
+</div>
+<div class="panel">
+<p id="caption"></p>
+<dl class="counts"><div><dt>Forecast</dt><dd id="count-day">Day 0</dd></div><div><dt>Block calls</dt><dd id="count-calls">0</dd></div><div><dt>Blocks stored</dt><dd>2</dd></div></dl>
+<div class="track" id="parts"><button id="machine-play">Pause</button></div>
+</div>
+</section>
+
+<section class="speed night" id="speed" aria-labelledby="speed-title">
+<div class="inner">
+<h2 id="speed-title">Small and fast</h2>
+<dl class="facts"><div><dt>9.9M</dt><dd>parameters, 40 MB per checkpoint</dd></div><div><dt>6.6 s</dt><dd>for 50 members and 10 days on one A100</dd></div><div><dt>4.5 s</dt><dd>for 50 members and 14 days on one H100</dd></div><div><dt>~170 h</dt><dd>of A100 time to train the ensemble, all stages</dd></div></dl>
+<div class="race-head"><h3>A race in real time</h3><p>Fifty ten-day forecasts on one A100. Each square is one day of one member, and the clock is not sped up.</p><button class="button" id="race-again">Start again</button><span class="when" id="race-clock"></span></div>
+<div id="race"></div>
+<p class="muted">Measured on one A100 with 80 GB, each model at its fastest batch size, Loocas with our own engine. The other three are more accurate, and some use a finer grid.</p>
+<div class="figure-one">
+<div class="race-head"><h3>Size, speed and skill</h3><p>Lower left is smaller and faster. Colour and numbers show the skill: how much lower the error is than that of the IFS.</p><button class="button" id="frontier-again">Play again</button></div>
+<div class="panels"><figure><figcaption>Deterministic forecasts, RMSE against IFS-HRES</figcaption><svg id="frontier-det" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 6.4 seconds with our engine; Sonny 23.6 and 30; GraphCast 36.7 and 813; Pangu-Weather 64 and 382; ArchesWeather 339 and 84; Stormer 469 and 2,447; FuXi 3,130 and 1,394."></svg></figure>
+<figure><figcaption>Ensembles, CRPS against IFS-ENS</figcaption><svg id="frontier-ens" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 6.6 seconds with our engine; U-Cast 3,580 and 36; ArchesWeatherGen 384 and 358; GenCast 57 and 96,343."></svg></figure></div>
+<p class="muted">Skill is the mean over days 1 to 10 of 2020 and eight variables. <span data-preprint></span></p>
+</div>
+</div>
+</section>
+
+<section class="film night" id="design" aria-labelledby="film-title">
+<div class="film-head"><h2 id="film-title">Inside one pass</h2><p>What happens between the weather now and the weather 12 hours later, step by step.</p></div>
+<div class="screen">
+<ol class="pipe" id="pipe"></ol>
+<canvas id="film" role="img" aria-label="Film of one pass through Loocas. The captions below describe every step."></canvas>
+<p id="film-caption"></p>
+<div class="film-bar"><button id="film-play">Play</button><button id="film-back" aria-label="Previous step">←</button><button id="film-next" aria-label="Next step">→</button><input type="range" id="film-time" min="0" max="100" step="0.05" value="0" aria-label="Position in the film"><span id="film-clock"></span><button id="film-speed" aria-label="Speed of the film">1×</button></div>
+</div>
+<p class="muted">The maps, tokens, attention and gates are recorded from one real step of the released model, started on 25 June 2021 at 00 UTC. Token colours leave out the mean of each latitude. Only the code for the place on the globe is a drawing, and the three members at the end come from a separate forecast.</p>
+<details><summary>Show the design as one figure</summary><div class="figure scroll"><img src="design.png" width="1950" height="1287" loading="lazy" alt="How Loocas works. (a) One forecast step: the weather now passes the input layers, an entry block, a loop of two shared blocks that runs four times, an exit block and the decoder. (b) The noise layer multiplies a smooth random field, a member style, a learned strength and a gate that reads the weather. (c) The noise added at the four passes falls from 100 to 66, 39 and 22 percent."></div>
+</details>
+</section>
+
+<div class="journey night" id="forecasts">
+<div class="stage">
+<canvas id="maps" aria-hidden="true"></canvas>
+<canvas id="lines" role="img" aria-label="Globe with forecasts by Loocas. Drag to turn it."></canvas>
+<div class="legendbox" aria-hidden="true"><span id="legend-title"></span><div id="legend-bar"></div><p id="legend-ends"></p></div>
+</div>
+<div class="stops">
+
+<section class="stop" data-stop="weather"><div class="plate">
+<h2>Two weeks from one starting point</h2>
+<p>This is the forecast from the animation above, started on 16 September 2020. Seventeen calls of the network carry it to day 14. A single member should not match the real weather that far ahead, but it should still look like weather.</p>
+<div class="dial">
+<div class="row"><span class="when" id="weather-when" aria-live="off"></span></div>
+<div class="row"><button class="play" data-play="weather">Pause</button><input type="range" id="weather-time" min="0" max="336" step="1" value="0" aria-label="Forecast time in hours"></div>
+<div class="row"><span class="pair"><button id="show-member" aria-pressed="true">Loocas</button><button id="show-era5" aria-pressed="false">ERA5</button></span><span class="muted">one ensemble member, or what happened</span></div>
+</div>
+</div></section>
+
+<section class="stop" id="loop" data-stop="loop"><div class="plate">
+<h2>Noise in every pass</h2>
+<p>Smooth random noise enters the loop in every pass and makes the ensemble members differ. One small layer with 0.7% of the parameters does this. It reads the state of the atmosphere and decides where the noise should be strong.</p>
+<p>The globe shows the size of the noise that the trained model adds. It falls from 100% in the first pass to 66%, 39% and 22%.</p>
+<div class="dial"><div class="row"><button class="play" data-play="loop">Pause</button><span class="pair" id="passes" role="group" aria-label="Pass"></span></div></div>
+</div></section>
+
+<section class="stop" id="hurricanes" data-stop="storm"><div class="plate">
+<h2>Fifty tracks for every hurricane</h2>
+<p>Different noise gives a different future. Each line is the path of one member over five days, and the dark line is the track that was observed.</p>
+<div class="dial">
+<div class="row"><select id="storm" aria-label="Hurricane of 2020"></select><button class="play" data-play="storm">Pause</button></div>
+<div class="row"><span class="when" id="storm-when"></span></div>
+<div class="row muted"><label><input type="checkbox" id="with-loocas" checked><i class="key" style="background:#1d5fb8"></i>Loocas</label><label><input type="checkbox" id="with-ifs"><i class="key" style="background:#d2560f"></i>IFS-ENS</label><span><i class="key" style="background:#14263a;outline:1px solid #e6eef1"></i>Observed</span></div>
+</div>
+<div class="scroll"><table><tr><th>Mean track error, km</th><th>24 h</th><th>48 h</th><th>72 h</th><th>120 h</th></tr><tr><td><b>Loocas</b></td><td><b>77</b></td><td><b>127</b></td><td><b>232</b></td><td>787</td></tr><tr><td>IFS-ENS</td><td>92</td><td>175</td><td>280</td><td><b>772</b></td></tr></table></div>
+<p class="muted">All starts at 00 UTC for the Atlantic hurricanes of 2020, scored against IBTrACS: 74 at 24 hours, 24 at 120 hours. The grid is too coarse for the strength of a hurricane, so only the track is scored. Marco and Nana are missing from the list, because Loocas has no closed low for them.</p>
+</div></section>
+
+<section class="stop" id="heatwave" data-stop="heat"><div class="plate">
+<h2>A record heatwave comes into view</h2>
+<p>In late June 2021, Lytton in western Canada reached 49.6 °C, the highest temperature ever measured in the country. All maps here show the same hour, 30 June at 00 UTC, as the mean of 50 members started ten days ahead, nine days ahead, and so on.</p>
+<div class="dial">
+<div class="row"><span class="when" id="heat-when"></span></div>
+<div class="row"><button class="play" data-play="heat">Pause</button><input type="range" id="heat-time" min="0" max="10" step="1" value="0" aria-label="Days ahead, from ten days to the observed state"></div>
+<p class="muted" id="heat-error"></p>
+</div>
+<p>Ten days ahead, Loocas and IFS-ENS both miss the heat by about 7 °C over the land in the box. Five days ahead Loocas is 0.8 °C too cold and IFS-ENS 1.7 °C. In the hottest grid cell IFS-ENS is closer.</p>
+</div></section>
+
+</div>
+</div>
+
+<main>
+<div class="wrap">
+
+<section id="results">
+<h2>Results for 2020</h2>
 <p id="headline"></p>
-<nav>
-<a href="https://github.com/OWNER/loocas">Code and weights</a>
-<a href="#try">Try it</a>
-<a href="#results">Results</a>
-<a href="#limits">Limits</a>
-</nav>
-<div class="tiles">
-<div class="card"><div class="big">9.9M</div>parameters<div class="muted">40 MB per checkpoint</div></div>
-<div class="card"><div class="big">2 × 4</div>blocks × passes<div class="muted">the same weights every time</div></div>
-<div class="card"><div class="big">17</div>network calls<div class="muted">for one 14-day forecast</div></div>
-<div class="card"><div class="big">~170</div>GPU-hours<div class="muted">to train the ensemble, A100</div></div>
-</div>
+<p>The scores cover 732 forecasts, started at 00 and 12 UTC, with ERA5 as truth on the WeatherBench grid. The other models’ scores are the official WeatherBench files. All choices were made on 2019. ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day.</p>
+<p style="margin-top:28px"><label><b>Variable</b> &nbsp;<select id="variable"></select></label></p>
+<div class="chart"><h3>Ensemble forecasts: error compared with IFS-ENS</h3><p class="muted">CRPS difference in percent by forecast day. Below zero is better than IFS-ENS. NeuralGCM-ENS has scores for 15 of the 19 variables.</p><div class="legend" id="crps-legend"></div><div class="scroll"><svg id="crps" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="crps-table"></div></details></div>
+<div class="chart"><h3>Loocas and IFS-ENS, variable by variable</h3><p class="muted">CRPS difference in percent by forecast day. Blue: Loocas is better. Red: IFS-ENS is better.</p><div class="scroll"><table id="card"></table></div></div>
+<div class="chart"><h3>Deterministic forecasts: error compared with IFS-HRES</h3><p class="muted">RMSE difference in percent. Official IFS-HRES scores end at day 10.</p><div class="legend" id="rmse-legend"></div><div class="scroll"><svg id="rmse" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="rmse-table"></div></details>
+<p class="muted" style="margin-top:12px">Models trained for low RMSE, ours included, become smoother with lead time. This lowers their RMSE compared with a physical model such as IFS-HRES. The mean of the IFS ensemble is the fairer comparison at long lead times.</p></div>
+<div class="chart"><h3>Ensemble spread</h3><p class="muted">Ensemble spread divided by error. 1 is ideal.</p><div class="legend" id="spread-legend"></div><div class="scroll"><svg id="spread" viewBox="0 0 900 270" style="min-width:620px"></svg></div></div>
+</section>
 
-<h2>The idea: loop, don't stack</h2>
-<p>Most weather models stack many different layers. Loocas keeps two blocks and runs them again and again. Small adapters tell the blocks which pass they are in, so each pass can do a different job without a new set of weights.</p>
-<div class="card scroll">
-<img src="design.png" width="1950" height="1287" style="display:block;width:100%;min-width:680px;height:auto;border-radius:6px" alt="How Loocas works. (a) One forecast step: the weather now passes the input layers, an entry block, a loop of two shared blocks that runs four times, an exit block and the decoder. (b) The noise layer multiplies a smooth random field, a member style, a learned strength and a gate that reads the weather. (c) The noise added at the four passes falls from 100 to 66, 39 and 22 percent.">
-</div>
-<p class="muted">Globes and curves come from a real forecast by the released model, started on 25 June 2021. Only the globe with independent noise is an illustration.</p>
-<p>One step, from left to right:</p>
-<ul>
-<li><b>Entry block:</b> prepares the input for the loop. It uses the weights of block A.</li>
-<li><b>Loop:</b> blocks A and B look at the whole globe at once. A small 3 × 3 layer then lets neighbouring points exchange information, and the noise layer makes the members differ.</li>
-<li><b>Exit block:</b> collects the results of all four passes for the decoder. It uses the weights of block B.</li>
-</ul>
-<div class="two">
-<div class="card"><h3>Noise inside the loop</h3><p>Random fields that are smooth on the sphere enter at every pass, through one shared module. Its strength depends on the pass, the step length and the state of the atmosphere. Different noise gives different ensemble members.</p></div>
-<div class="card"><h3>First one forecast, then many</h3><p>The network first learns to make a good deterministic forecast. The ensemble is then trained from it with a loss that rewards both accuracy and a realistic spread.</p></div>
-</div>
-
-<h2 id="results">Results for 2020</h2>
-<p>732 forecasts, started at 00 and 12 UTC, with ERA5 as truth on the WeatherBench grid. The other models' scores are the official WeatherBench files. All choices were made on 2019. ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day.</p>
-<p><label>Variable <select id="variable"></select></label></p>
-<div class="card"><h3>Ensemble forecasts: error compared with IFS-ENS</h3><p class="muted">CRPS difference in percent by forecast day. Below zero is better than IFS-ENS. NeuralGCM-ENS has scores for 15 of the 19 variables.</p><div class="legend" id="crps-legend"></div><div class="scroll"><svg id="crps" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="crps-table"></div></details></div>
-<div class="card"><h3>Loocas and IFS-ENS, variable by variable</h3><p class="muted">CRPS difference in percent. Blue: Loocas is better. Red: IFS-ENS is better.</p><div class="scroll"><table id="card"></table></div></div>
-<div class="two">
-<div class="card"><h3>Ensemble spread</h3><p class="muted">Ensemble spread divided by error. 1 is ideal.</p><div class="legend" id="spread-legend"></div><svg id="spread" viewBox="0 0 430 270"></svg></div>
-<div class="card"><h3>Number of parameters</h3><p class="muted">Millions, all networks of an ensemble system together.</p><svg id="size" viewBox="0 0 430 270"></svg></div>
-</div>
-<div class="card"><h3>Deterministic forecasts: error compared with IFS-HRES</h3><p class="muted">RMSE difference in percent. Official IFS-HRES scores end at day 10.</p><div class="legend" id="rmse-legend"></div><div class="scroll"><svg id="rmse" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="rmse-table"></div></details>
-<p class="muted">Models trained for low RMSE, ours included, become smoother with lead time. This lowers their RMSE compared with a physical model such as IFS-HRES. The mean of the IFS ensemble is the fairer comparison at long lead times.</p></div>
-
-<h2 id="try">Try it</h2>
-<pre>git clone https://github.com/OWNER/loocas &amp;&amp; cd loocas
+<section id="try">
+<h2>Make a forecast</h2>
+<p>Pick any start from 1940 until about a week ago. The command downloads the starting state from public ERA5 archives by itself, and no account is needed. If a date is not available yet, it tells you the latest one that is. You can also give the link to a coding agent and ask for a forecast, an evaluation or a training run. The repository has a skill that explains each step.</p>
+<pre><code id="commands">git clone https://github.com/OWNER/loocas &amp;&amp; cd loocas
 uv sync
 uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors \
-    --members 50 --start 2020-01-01T00 --out forecast.nc</pre>
-<p>The command downloads the starting states by itself; no account is needed. You can also give the link to a coding agent and ask for a forecast, an evaluation or a training run. The repository has a skill that explains each step.</p>
+    --members 50 --start 2026-12-01T00 --out forecast.nc
 
-<h2 id="limits">Limits</h2>
-<p>The grid of 1.4° cannot resolve fronts, tropical cyclone cores or local extremes, and there is no precipitation. Loocas was trained on ERA5 and tested from ERA5 states. It is research software and not meant for safety decisions.</p>
-<p class="muted">Code: Apache 2.0. Weights: CC BY-NC-SA 4.0. ERA5: Copernicus Climate Change Service / ECMWF, CC BY 4.0. Loocas builds on Stormer, Huginn, Stochastic Decomposition Layers and other work, listed in the repository. Parameter numbers of other models are from their papers.</p>
+# on NVIDIA GPUs, --engine turbo is two to three times faster after the first forecast</code></pre>
+<div class="links"><button class="button main" id="copy" style="cursor:pointer">Copy commands</button><a class="button" href="https://github.com/OWNER/loocas">Open the repository</a></div>
+</section>
+
+<footer class="muted">
+<p id="limits">The grid of 1.4° cannot resolve fronts, tropical cyclone cores or local extremes, and there is no precipitation. Loocas was trained on ERA5 and tested from ERA5 states. It is research software and not meant for safety decisions.</p>
+<p>Code: Apache 2.0. Weights: CC BY-NC-SA 4.0. ERA5: Copernicus Climate Change Service / ECMWF, CC BY 4.0. Hurricane tracks: IBTrACS. Recent starting states: ARCO-ERA5. Coastlines: Natural Earth. Loocas builds on Stormer, Huginn, Stochastic Decomposition Layers and other work, listed in the repository. Parameter numbers of other models are from their papers. The idea of a globe that travels with the page comes from <a href="https://github.com/guilyx/v5">Globe Itinerary</a> by Erwin Lejeune.</p>
+</footer>
+</div>
 </main>
 <div id="tip"></div>
 <script src="results.js"></script>
+<script src="globe.js"></script>
+<script src="globe-view.js"></script>
+<script src="machine.js"></script>
+<script src="film.js"></script>
 <script>
 const $ = id => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
 const COLORS = ["--s1", "--s2", "--s3", "--s4", "--s5"];
@@ -122,7 +378,7 @@ function difference(part, model, baseline, variable) {
 
 /* Line chart. lines: [{name, color, values}], reference: {value, label}. */
 function lineChart(id, lines, reference, format) {
-  const svg = $(id), [, , W, H] = svg.getAttribute("viewBox").split(" ").map(Number), L = 52, R = 14, T = 12, B = 34;
+  const svg = $(id), [, , W, H] = svg.getAttribute("viewBox").split(" ").map(Number), L = 52, R = 14, T = 12, B = 38;
   svg.replaceChildren();
   const values = lines.flatMap(l => l.values).filter(v => v !== null).concat(reference.value);
   let low = Math.min(...values), high = Math.max(...values);
@@ -190,16 +446,6 @@ function scorecard() {
   $("card").onpointerleave = () => tip();
 }
 
-function sizes() {
-  const rows = [["Loocas", 9.9], ["NeuralGCM-ENS", 12], ["GenCast", 57], ["Sonny-ENS", 207], ["ArchesWeatherGen", 380]], svg = $("size");
-  rows.forEach(([name, millions], i) => {                            // one bar per model
-    const y = 14 + i * 50, width = 250 * millions / 380;
-    el(svg, "text", {x: 122, y: y + 15, "text-anchor": "end", class: i ? "" : "strong"}, name);
-    el(svg, "path", {d: `M130 ${y}h${Math.max(0, width - 4)}q4 0 4 4v14q0 4 -4 4h${-Math.max(0, width - 4)}z`, fill: i ? "var(--ink2)" : "var(--s1)", opacity: i ? .45 : 1});
-    el(svg, "text", {x: 138 + Math.max(4, width), y: y + 15, class: i ? "" : "strong"}, millions);
-  });
-}
-
 function headline() {
   const wins = (part, other, day) => { const a = RESULTS[part].Loocas[day - 1], b = RESULTS[part][other][day - 1]; let n = 0, all = 0; a.forEach((x, i) => { if (x !== null && b[i] !== null) { all++; n += x < b[i]; } }); return `${n} of ${all}`; };
   $("headline").textContent = `Compared with IFS-ENS, the ensemble of the European weather centre, Loocas has the lower error on ${wins("crps", "IFS-ENS", 3)} variables at day 3 and ${wins("crps", "IFS-ENS", 10)} at day 10 (CRPS, 2020). Larger machine learning ensembles such as GenCast and Sonny-ENS are more accurate; the charts below show by how much.`;
@@ -207,7 +453,286 @@ function headline() {
 
 $("variable").innerHTML = '<option value="-1">Mean of all</option>' + RESULTS.variables.map((v, i) => `<option value="${i}">${v}</option>`).join("");
 $("variable").onchange = draw;
-headline(); sizes(); scorecard(); draw();
+headline(); scorecard(); draw();
+
+/* ---- The journey: every stop has a map, a camera position and its own clock. ---- */
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const globe = new Globe($("maps"), $("lines"), GLOBE);
+const playing = {weather: !calm, loop: !calm, storm: !calm, heat: !calm};
+const clock = {weather: 0, loop: 0, storm: calm ? 120 : 0, heat: calm ? 10 : 0};   // hours, passes, hours, position in the row of maps
+let truth = false, storm = Math.max(0, GLOBE.storms.findIndex(s => s.name === "Teddy")), current = "weather", drag = {lon: 0, lat: 0}, spin = 0, dirty = true;
+const clamp = (x, low, high) => Math.max(low, Math.min(high, x)), stamp = t => new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"}) + ", " + String(new Date(t).getUTCHours()).padStart(2, "0") + " UTC";
+const HEAT_BOX = [39, 65, -136.75, -105.75], HEAT_ERROR = [-6.76, -6.16, -4.07, -2.21, -1.03, -.81, -.66, -.31, -.18, 0];     // box and errors: experiments/heatwave
+
+function frameAt(hour) {                                            // position between the saved forecast steps
+  const leads = GLOBE.leads; let i = 0;
+  while (i < leads.length - 2 && leads[i + 1] <= hour) i++;
+  return i + (hour - leads[i]) / (leads[i + 1] - leads[i]);
+}
+function stormView() {                                              // centre of the observed track
+  const best = GLOBE.storms[storm].best, lats = best.map(b => b[1] / 10), lons = best.map(b => (b[2] / 10 + 180) % 360 - 180);
+  const middle = v => (Math.min(...v) + Math.max(...v)) / 2, extent = Math.max(Math.max(...lats) - Math.min(...lats), Math.max(...lons) - Math.min(...lons));
+  return {lat: middle(lats), lon: middle(lons), zoom: clamp(62 / (extent + 5), 1.6, 3.6)};
+}
+const STOPS = {
+  weather: {view: () => ({lon: -48 + spin, lat: 22, zoom: 1}), layer: () => ({map: truth ? "era5" : "member", frame: frameAt(clock.weather), palette: "humidity"}), legend: ["Humidity at 700 hPa, g/kg", "0", "11"]},
+  loop: {view: () => ({lon: -100, lat: 30, zoom: 1.02}), layer: () => ({map: "noise", frame: Math.floor(clock.loop) % 4, palette: "noise"}), legend: ["Size of the noise added in this pass", "none", "largest"]},
+  storm: {view: stormView, layer: () => ({map: "land", frame: 0, palette: "land"}), legend: null},
+  heat: {view: () => ({lon: -118, lat: 47, zoom: 1.75}), layer: () => ({map: "heat", frame: clock.heat, palette: "heat"}), legend: ["Temperature at 2 m, °C", "−20", "44"]},
+};
+
+function marks(g, globe) {                                          // drawn on top of the coasts
+  if (globe.stop === "storm") {
+    const s = GLOBE.storms[storm], hours = [0, ...GLOBE.track_hours], now = clock.storm, origin = globe.point(s.best[0][1] / 10, s.best[0][2] / 10);
+    const upTo = (times, points) => {                               // the part of a track before the clock, with an interpolated end
+      const out = [];
+      for (let i = 0; i < points.length; i++) {
+        if (!points[i]) break;
+        if (times[i] <= now) { out.push(points[i]); continue; }
+        const f = (now - times[i - 1]) / (times[i] - times[i - 1]); out.push(points[i - 1].map((v, k) => v + f * (points[i][k] - v))); break;
+      }
+      return out;
+    };
+    const dot = (p, r, color) => { const at = globe.project(p); if (at) { g.fillStyle = color; g.beginPath(); g.arc(at[0], at[1], r, 0, 7); g.fill(); } };
+    for (const [model, box, color] of [["ifs", "with-ifs", "210,86,15"], ["loocas", "with-loocas", "29,95,184"]]) {   // 50 members of each model
+      if (!$(box).checked) continue;
+      g.strokeStyle = `rgba(${color},.42)`; g.lineWidth = 1.4;
+      for (const member of s[model]) {
+        const track = upTo(hours, [origin, ...member.map(p => p && globe.point(p[0] / 10, p[1] / 10))]);
+        g.beginPath(); globe.path(track); g.stroke(); dot(track[track.length - 1], 2.3, `rgba(${color},.85)`);
+      }
+    }
+    const best = upTo(s.best.map(b => b[0]), s.best.map(b => globe.point(b[1] / 10, b[2] / 10)));
+    for (const [width, color] of [[6.5, "#fff"], [3.2, "#14263a"]]) { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); globe.path(best); g.stroke(); }
+    dot(best[best.length - 1], 7, "#fff"); dot(best[best.length - 1], 5, "#14263a");
+  }
+  if (globe.stop === "heat") {
+    const [south, north, west, east] = HEAT_BOX, edge = [], along = (a, b, f) => { for (let i = 0; i <= 12; i++) edge.push(f(a + (b - a) * i / 12)); };
+    along(west, east, x => globe.point(south, x)); along(south, north, y => globe.point(y, east)); along(east, west, x => globe.point(north, x)); along(north, south, y => globe.point(y, west));
+    g.strokeStyle = "#14263a"; g.lineWidth = 2; g.setLineDash([7, 5]); g.beginPath(); globe.path(edge); g.stroke(); g.setLineDash([]);
+  }
+}
+
+$("passes").innerHTML = [1, 2, 3, 4].map(k => `<button data-pass="${k}" aria-label="Pass ${k}">${k}</button>`).join("");
+
+function setPlaying(name, on) { playing[name] = on; document.querySelector(`[data-play=${name}]`).textContent = on ? "Pause" : "Play"; dirty = true; }
+document.querySelectorAll("[data-play]").forEach(b => b.onclick = () => {
+  const name = b.dataset.play; if (!playing[name] && clock[name] >= {weather: 336, storm: 120, heat: 10, loop: Infinity}[name]) clock[name] = 0; setPlaying(name, !playing[name]);
+});
+$("weather-time").oninput = e => { setPlaying("weather", false); clock.weather = +e.target.value; };
+$("heat-time").oninput = e => { setPlaying("heat", false); clock.heat = +e.target.value; };
+$("passes").onclick = e => { const k = e.target.dataset.pass; if (k) { setPlaying("loop", false); clock.loop = k - 1; } };
+$("show-member").onclick = $("show-era5").onclick = e => { truth = e.currentTarget.id === "show-era5"; $("show-member").setAttribute("aria-pressed", !truth); $("show-era5").setAttribute("aria-pressed", truth); dirty = true; };
+$("storm").innerHTML = GLOBE.storms.map((s, i) => `<option value="${i}"${i === storm ? " selected" : ""}>${s.name}, from ${new Date(s.start + "Z").toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "UTC"})}</option>`).join("");
+$("storm").onchange = e => { storm = +e.target.value; clock.storm = calm ? 120 : 0; drag = {lon: 0, lat: 0}; setPlaying("storm", !calm); };
+$("with-ifs").onchange = $("with-loocas").onchange = () => { dirty = true; };
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText($("commands").textContent); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Copying is blocked, please select the text"; } setTimeout(() => $("copy").textContent = "Copy commands", 2000); };
+
+const HOLD = {weather: 2.5, storm: 3, heat: 3}; let held = 0;        // seconds to rest at the end before starting again
+function tick(seconds) {                                             // move the clock of the current stop
+  if (!playing[current]) return;
+  const end = {weather: 336, storm: 120, heat: 10}[current], speed = {weather: 20, loop: .55, storm: 24, heat: 1.1}[current];
+  if (current === "loop") { clock.loop = (clock.loop + seconds * speed) % 4; return; }
+  if (clock[current] >= end) { held += seconds; if (held > HOLD[current]) { held = 0; clock[current] = 0; } return; }
+  clock[current] = Math.min(end, clock[current] + seconds * speed);
+}
+const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+function labels() {
+  if (current === "weather") {
+    write("weather-when", `Day ${(clock.weather / 24).toFixed(1)}: ${stamp(Date.parse(GLOBE.start + ":00Z") + clock.weather * 36e5)}`); $("weather-time").value = clock.weather;
+  } else if (current === "loop") {
+    const pass = Math.floor(clock.loop) % 4;
+    document.querySelectorAll("[data-pass]").forEach((b, i) => b.setAttribute("aria-pressed", i === pass));
+  } else if (current === "storm") {
+    write("storm-when", `Hour ${Math.round(clock.storm)}: ${stamp(Date.parse(GLOBE.storms[storm].start + "Z") + Math.floor(clock.storm) * 36e5)}`);
+  } else {
+    const k = Math.round(clock.heat), days = 10 - k; $("heat-time").value = k;
+    write("heat-when", days ? `Seen from ${days} day${days > 1 ? "s" : ""} ahead` : "ERA5: what happened");
+    write("heat-error", days ? `Mean over land in the box: ${Math.abs(HEAT_ERROR[k]).toFixed(1)} °C ${HEAT_ERROR[k] < 0 ? "too cold" : "error"}` : "Mean over land in the box: 30.5 °C");
+  }
+}
+function legend() {
+  const l = STOPS[current].legend, box = document.querySelector(".legendbox"); box.style.visibility = l ? "" : "hidden";
+  if (!l) return;
+  $("legend-title").textContent = l[0]; $("legend-bar").style.background = `linear-gradient(90deg,${PALETTES[STOPS[current].layer().palette].join()})`; $("legend-ends").innerHTML = `<span>${l[1]}</span><span>${l[2]}</span>`;
+}
+
+function place() {                                                   // the globe sits to the right of the plates, or above them on a phone
+  globe.resize(); const {width: w, height: h} = globe, small = w <= 860;
+  globe.place = small ? {x: .5, y: .25, r: Math.min(w * .43, h * .19)} : {x: Math.max(.5, (560 + (w - 560) / 2) / w), y: .52, r: Math.min((w - 600) * .47, h * .41)};
+  dirty = true;
+}
+const stops = [...document.querySelectorAll("[data-stop]")];
+function whichStop() {
+  let best = stops[0]; for (const s of stops) if (s.getBoundingClientRect().top < innerHeight * .55) best = s;
+  if (best.dataset.stop !== current) { current = best.dataset.stop; drag = {lon: 0, lat: 0}; held = 0; if (playing[current]) clock[current] = 0; legend(); }
+}
+
+let last = 0, visible = true;
+function animate(time) {
+  requestAnimationFrame(animate);
+  const seconds = Math.min(.1, (time - last) / 1000); last = time;
+  if (!visible) return;
+  whichStop(); tick(seconds);
+  if (current === "weather" && playing.weather && !dragging) spin += seconds * 2.2;
+  const goal = STOPS[current].view(), v = globe.view, ease = calm ? 1 : 1 - Math.exp(-seconds * 3.2), before = JSON.stringify([v, globe.shown, clock]);
+  const turn = ((goal.lon + drag.lon - v.lon + 540) % 360 + 360) % 360 - 180, follow = dragging ? 1 : ease;
+  v.lon += turn * follow; v.lat += (clamp(goal.lat + drag.lat, -85, 85) - v.lat) * follow; v.zoom += (goal.zoom - v.zoom) * ease;
+  if (globe.stop !== current) {                                      // fade out the old map, then fade in the new one
+    globe.shown -= calm ? 1 : seconds * 5; if (globe.shown <= 0 || !globe.stop) { globe.shown = 0; globe.stop = current; }
+  } else { globe.shown = Math.min(1, globe.shown + (calm ? 1 : seconds * 2.5)); globe.layer = STOPS[current].layer(); }
+  if (dirty || playing[current] || JSON.stringify([v, globe.shown, clock]) !== before) { labels(); globe.render(marks); dirty = false; }
+}
+let dragging = null;
+$("lines").onpointerdown = e => { dragging = {x: e.clientX, y: e.clientY, ...drag}; $("lines").setPointerCapture(e.pointerId); };
+$("lines").onpointermove = e => { if (dragging) { const k = 57.3 / globe.radius; drag = {lon: dragging.lon - (e.clientX - dragging.x) * k, lat: clamp(dragging.lat + (e.clientY - dragging.y) * k, -85, 85)}; } };
+$("lines").onpointerup = $("lines").onpointercancel = () => { dragging = null; };
+new IntersectionObserver(entries => { visible = entries[0].isIntersecting; }).observe(document.querySelector(".stage"));
+addEventListener("resize", place); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { dirty = true; });
+for (const name in playing) setPlaying(name, playing[name]);
+place(); legend(); globe.load().then(() => { dirty = true; }); requestAnimationFrame(animate);
+
+/* ---- The opening animation ---- */
+const machine = new Machine($("machine-points"), $("machine-lines"), GLOBE);
+const PARTS = [["Weather", .03], ["Entry", .2], ["Pass 1", STEP.ring + .02], ["Pass 2", STEP.ring + LAP + .02], ["Pass 3", STEP.ring + 2 * LAP + .02], ["Pass 4", STEP.ring + 3 * LAP + .02], ["Exit", STEP.exit + .02], ["Next", .92]];
+const CAPTIONS = ["The weather now, cut into 8,192 tokens", "The entry block prepares them for the loop. It borrows the weights of block A", "Blocks A and B let every token see the whole globe", "The same two blocks again, tuned for each pass by small adapters",
+  "Noise nudges the tokens, so every member takes its own path", "The fourth pass, and still no new weights", "The exit block reads all four passes. It borrows the weights of block B", "12 hours later. The output becomes the next input"];
+let running = !calm, seen = true, rest = 0, grab = null, fade = 0;
+$("parts").insertAdjacentHTML("beforeend", PARTS.map(([name], i) => `<button data-part="${i}">${name.includes("Pass") ? `<span class="long">Pass </span>${name.slice(5)}` : name}</button>`).join(""));
+function run(on) { running = on; $("machine-play").textContent = on ? "Pause" : "Play"; }
+$("machine-play").onclick = () => run(!running);
+document.querySelectorAll("[data-part]").forEach(b => b.onclick = () => { machine.step = PARTS[b.dataset.part][1] + STEP.trail / 2; machine.speed = 1 / 17; rest = 0; panel(); });
+function caption(text) {                                             // fade between two captions
+  if ($("caption").dataset.next === text) return;
+  $("caption").dataset.next = text; $("caption").style.opacity = 0; clearTimeout(fade); fade = setTimeout(() => { $("caption").textContent = text; $("caption").style.opacity = 1; }, 180);
+}
+function panel() {
+  const s = machine.state(), day = s.hours / 24;
+  write("count-day", "Day " + (day % 1 ? day.toFixed(1) : day)); write("count-calls", String(s.blocks));
+  caption(s.done ? "14 days in 17 calls. With 50 members, this takes 4.5 seconds on one H100" : s.call === 0 ? CAPTIONS[s.part] : s.call < 3 ? "Every step runs through the same loop" : "170 block calls for 14 days, and only two blocks to store");
+  document.querySelectorAll("[data-part]").forEach((b, i) => { const now = String(i === s.part); if (b.getAttribute("aria-current") !== now) b.setAttribute("aria-current", now); });
+}
+let before = 0;
+function turnMachine(time) {
+  requestAnimationFrame(turnMachine);
+  const seconds = Math.min(.05, (time - before) / 1000); before = time;
+  if (!seen) return;
+  if (running) { machine.advance(seconds); if (machine.state().done) { rest += seconds; if (rest > 6) { rest = 0; machine.step = 0; machine.speed = 1 / 17; } } }
+  panel(); machine.render();
+}
+$("machine-lines").onpointerdown = e => { grab = {x: e.clientX, y: e.clientY, yaw: machine.yaw, pitch: machine.pitch}; $("machine-lines").setPointerCapture(e.pointerId); };
+$("machine-lines").onpointermove = e => { if (grab) { machine.yaw = grab.yaw + (e.clientX - grab.x) * .006; machine.pitch = clamp(grab.pitch + (e.clientY - grab.y) * .004, .08, 1.2); } };
+$("machine-lines").onpointerup = $("machine-lines").onpointercancel = () => { grab = null; };
+new IntersectionObserver(entries => { seen = entries[0].isIntersecting; }).observe($("top"));
+addEventListener("resize", () => machine.resize());
+if (calm) machine.step = PARTS[3][1] + STEP.trail;
+run(running); machine.resize(); machine.load(); document.fonts.ready.then(() => { dirty = true; }); requestAnimationFrame(turnMachine);
+
+/* ---- The film ---- */
+const film = new Film($("film")); let filmOn = !calm, filmSeen = false, filmLast = 0, filmDrawn = -1, filmSpeed = 1;
+$("film-time").max = film.end;
+$("pipe").innerHTML = PIPE.map((name, i) => `<li class="${i > 2 && i < 9 ? "loop" : ""}${i === 3 ? " first" : ""}"><button data-part-of-film="${i}">${name}</button></li>`).join("");
+const chips = [...document.querySelectorAll("[data-part-of-film]")], goTo = n => { film.t = film.steps[clamp(n, 0, film.steps.length - 1)].start + .001; filmDrawn = -1; };
+chips.forEach((b, i) => b.onclick = () => goTo(film.steps.findIndex(s => s.part === i)));
+function playFilm(on) { filmOn = on; $("film-play").textContent = on ? "Pause" : film.t >= film.end ? "Replay" : "Play"; }
+$("film-play").onclick = () => { if (film.t >= film.end) film.t = 0; playFilm(!filmOn); };
+$("film-next").onclick = () => goTo(film.stepAt(film.t) + 1);
+$("film-back").onclick = () => { const n = film.stepAt(film.t); goTo(film.t - film.steps[n].start > 1.5 ? n : n - 1); };
+$("film-speed").onclick = () => { filmSpeed = {1: 1.5, 1.5: 2, 2: 1}[filmSpeed]; $("film-speed").textContent = filmSpeed + "×"; };
+$("film-time").oninput = e => { film.t = +e.target.value; playFilm(false); };
+const minutes = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+let chipNow = -1;
+function runFilm(time) {
+  requestAnimationFrame(runFilm);
+  const seconds = Math.min(.2, (time - filmLast) / 1000); filmLast = time;
+  if (!filmSeen || !film.ready) return;
+  if (filmOn) { film.t = Math.min(film.end, film.t + seconds * filmSpeed); if (film.t >= film.end) playFilm(false); }
+  if (film.t === filmDrawn) return;
+  filmDrawn = film.t; film.render(); $("film-time").value = film.t; write("film-clock", `${minutes(film.t)} / ${minutes(film.end)}`);
+  const step = film.steps[film.stepAt(film.t)]; write("film-caption", step.text);
+  if (step.part !== chipNow) {
+    chipNow = step.part; chips.forEach((b, i) => { b.setAttribute("aria-current", i === chipNow); b.parentNode.classList.toggle("past", i < chipNow); });
+    const row = $("pipe"), chip = chips[chipNow].parentNode; row.scrollTo({left: chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2, behavior: calm ? "auto" : "smooth"});
+  }
+}
+new IntersectionObserver(entries => { filmSeen = entries[entries.length - 1].isIntersecting; }, {threshold: .35}).observe($("film"));
+addEventListener("resize", () => { film.resize(); filmDrawn = -1; });
+playFilm(filmOn); film.resize(); write("film-caption", STEPS[0].text);
+{ const s = document.createElement("script"); s.src = "film-data.js"; s.onload = () => film.load(FILM, GLOBE.coast).then(() => { filmDrawn = -1; }); document.body.appendChild(s); }     // large, so it comes last
+document.fonts.ready.then(() => { filmDrawn = -1; }); requestAnimationFrame(runFilm);
+
+/* ---- The preprint: put the address here, and the buttons become links ---- */
+const PREPRINT = "";                                                 // for example "https://doi.org/..."
+document.querySelectorAll("[data-preprint]").forEach(e => { e.innerHTML = PREPRINT ? `<a class="button" href="${PREPRINT}">Read the preprint</a>` : '<span class="button soon">Preprint coming soon</span>'; });
+
+/* ---- Speed. Numbers of Figure 1 and Table "speed" of the paper: one A100 (80 GB), 50 ten-day forecasts ---- */
+const SPEED = {                                                      // name, million parameters, seconds, skill in percent, mark
+  det: {end: 9000, top: 18.6, engine: 6.4, models: [["Loocas", 9.9, 9.8, 12.4, "star"], ["Sonny", 23.6, 30, 5.4, "circle"], ["ArchesWeather-Mx4", 338.6, 83.6, 13.6, "up"], ["Pangu-Weather", 64, 381.6, 7.4, "diamond"], ["GraphCast", 36.7, 813.3, 15.2, "square"], ["FuXi", 3130, 1393.9, 18.6, "plus"], ["Stormer", 468.8, 2446.9, 14.9, "down"]]},
+  ens: {end: 900000, top: 10.7, engine: 6.6, models: [["Loocas", 9.9, 10, 3.3, "star"], ["U-Cast", 3580, 36.4, 10.1, "circle"], ["ArchesWeatherGen", 383.8, 357.7, 8.7, "up"], ["GenCast", 57, 96343.3, 10.7, "square"]]}};
+const RACE = [["Loocas", "9.9 million parameters", 6.6], ["U-Cast", "3,580 million parameters", 36.4], ["ArchesWeatherGen", "384 million parameters", 357.7], ["GenCast", "57 million parameters", 96343.3]];
+$("race").innerHTML = RACE.map(([name, size], i) => `<div class="lane${i ? "" : " ours"}"><div><b>${name}</b><small>${size}</small></div><canvas></canvas><div class="state"></div></div>`).join("");
+const lanes = [...document.querySelectorAll(".lane")].map((e, i) => ({canvas: e.querySelector("canvas"), state: e.querySelector(".state"), seconds: RACE[i][2]}));
+let raceStart = null, raceSeen = false;
+const arrival = ms => { const d = new Date(ms), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return `${["today", "tomorrow"][days] || "on " + d.toLocaleDateString("en-GB", {weekday: "long"})} at ${d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})}`; };
+function sizeLanes() { const ratio = Math.min(devicePixelRatio || 1, 2); for (const l of lanes) { const b = l.canvas.getBoundingClientRect(); l.canvas.width = Math.round(b.width * ratio); l.canvas.height = Math.round(b.height * ratio); l.drawn = null; } }
+function raceFrame(now) {
+  const t = raceStart === null ? 0 : (now - raceStart) / 1000; write("race-clock", `${t < 60 ? t.toFixed(1) + " s" : minutes(t) + " min"}`);
+  lanes.forEach((l, i) => {
+    const rounds = Math.floor(t / l.seconds), part = i ? Math.min(1, t / l.seconds) : t / l.seconds % 1, g = l.canvas.getContext("2d"), W = l.canvas.width, H = l.canvas.height, w = W / 50, h = H / 10, gap = Math.max(1, w * .16), filled = part * 500, again = !i && rounds > 0, w1 = w - gap, h1 = h - gap;
+    const fresh = l.drawn === null || l.rounds !== rounds || filled < l.drawn, from = fresh ? 0 : Math.floor(l.drawn), to = fresh ? 500 : Math.min(500, Math.ceil(filled));
+    if (fresh) g.clearRect(0, 0, W, H);
+    if (fresh || (filled - l.drawn) * w1 > .5 || filled === 500 && l.drawn < 500) {      // only squares that changed; 50 members from left to right, 10 days from top to bottom
+      for (let k = from; k < to; k++) { const x = k % 50 * w, y = Math.floor(k / 50) * h, f = clamp(filled - k, 0, 1); g.fillStyle = again ? "#2b5f9e" : "#1b2f40"; g.fillRect(x, y, w1, h1); if (f > 0) { g.fillStyle = i ? "#c9d6de" : "#6fb0ff"; g.fillRect(x, y, w1 * f, h1); } }
+      l.drawn = filled; l.rounds = rounds;
+    }
+    const left = l.seconds - t;
+    const text = !i ? (rounds ? `${rounds} × done<small>6.6 s each</small>` : `${Math.max(0, left).toFixed(1)} s to go`) : left <= 0 ? `Done<small>in ${l.seconds.toFixed(0)} s</small>` : l.seconds > 3600 ? `Done ${arrival((l.from || Date.now()) + l.seconds * 1000)}<small>${(100 * part).toFixed(3)}% so far</small>` : `${left < 60 ? left.toFixed(0) + " s" : minutes(left) + " min"} to go<small>${(100 * part).toFixed(part < .1 ? 1 : 0)}% so far</small>`;
+    if (l.text !== text) { l.text = text; l.state.innerHTML = text; }
+  });
+}
+function startRace() { raceStart = performance.now(); lanes.forEach(l => { l.from = Date.now(); l.drawn = null; }); }
+$("race-again").onclick = startRace;
+new IntersectionObserver(entries => { raceSeen = entries[entries.length - 1].isIntersecting; if (raceSeen && raceStart === null) startRace(); }, {threshold: .5}).observe($("race"));
+sizeLanes(); addEventListener("resize", sizeLanes);
+
+const opened = performance.now();
+function runSpeed(now) {
+  requestAnimationFrame(runSpeed); if (raceSeen) raceFrame(performance.now());
+  if (seen) { const rounds = (performance.now() - opened) / 6600; write("ticker", String(Math.floor(rounds))); write("ticker-word", Math.floor(rounds) === 1 ? "ensemble" : "ensembles"); $("ticker-bar").style.transform = `scaleX(${(rounds % 1).toFixed(3)})`; }
+}
+requestAnimationFrame(runSpeed);
+
+/* Figure 1: a clock runs along the time axis, and every model appears when its 50 forecasts are done, as tall as its size. */
+const MARKS = {circle: "M0-9A9 9 0 1 0 .01-9Z", up: "M0-10L10 8H-10Z", down: "M0 10L10-8H-10Z", diamond: "M0-12L11 0 0 12-11 0Z", square: "M-9-9H9V9H-9Z", plus: "M-4-11H4V-4H11V4H4V11H-4V4H-11V-4H-4Z", star: "M0-19L5-6.5 18.5-6 8 2.5 11.5 15.5 0 8-11.5 15.5-8 2.5-18.5-6-5-6.5Z"};
+function frontier(kind) {
+  const svg = $("frontier-" + kind), {end, top, engine, models} = SPEED[kind], L = 58, R = 16, T = 14, B = 52, W = innerWidth < 600 ? 400 : 580, H = 420, first = 3.5;
+  const X = s => L + (W - L - R) * Math.log(s / first) / Math.log(end / first), Y = p => T + (H - T - B) * (1 - Math.log(p / 4) / Math.log(9000 / 4));
+  svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  for (const p of [10, 100, 1000]) { el(svg, "line", {x1: L, x2: W - R, y1: Y(p), y2: Y(p), stroke: "var(--line)"}); el(svg, "text", {x: L - 8, y: Y(p) + 4, "text-anchor": "end"}, p.toLocaleString("en")); }
+  for (const [s, name] of [[10, "10 s"], [60, "1 min"], [600, "10 min"], [3600, "1 h"], [36000, "10 h"], [360000, "4 days"]]) if (s < end) { el(svg, "line", {x1: X(s), x2: X(s), y1: T, y2: H - B, stroke: "var(--line)"}); el(svg, "text", {x: X(s), y: H - B + 20, "text-anchor": "middle"}, name); }
+  el(svg, "text", {x: (L + W - R) / 2, y: H - 6, "text-anchor": "middle"}, "Time for 50 ten-day forecasts on one A100"); el(svg, "text", {x: 13, y: (T + H - B) / 2, transform: `rotate(-90 13 ${(T + H - B) / 2})`, "text-anchor": "middle"}, "Parameters (millions)");
+  const sweep = el(svg, "line", {y1: T, y2: H - B, stroke: "var(--accent)", "stroke-width": 2}), ground = H - B;
+  const ramp = f => { const a = [44, 84, 128], b = [205, 230, 255]; return `rgb(${a.map((v, i) => Math.round(mix(v, b[i], clamp(f, 0, 1))))})`; };
+  const items = models.map(([name, size, seconds, skill, mark]) => {
+    const g = el(svg, "g"), ours = name === "Loocas", x = X(seconds), color = ours ? "var(--accent)" : ramp(skill / top), stem = el(g, "line", {x1: x, x2: x, y1: ground, y2: ground, stroke: color, "stroke-width": ours ? 3 : 1.6, opacity: .55}), shape = el(g, "path", {d: MARKS[mark], fill: ramp(skill / top), stroke: ours ? "#fff" : "#0a1520", "stroke-width": ours ? 1.8 : 1.2});
+    const below = name === "GraphCast", anchor = ours ? "start" : x > W - 110 ? "end" : x < L + 70 ? "start" : "middle", label = el(g, "text", {class: "strong", "text-anchor": anchor}, `${name} +${skill}%`), note = ours ? el(g, "text", {}, "") : null;
+    label.style.fontSize = ours ? "17px" : "13.5px"; if (note) note.style.fontSize = "13.5px";
+    return {g, ours, x, y: Y(size), stem, shape, label, note, seconds, at: Math.log(seconds / first) / Math.log(end / first), dx: ours ? 26 : anchor === "end" ? 12 : anchor === "start" ? -10 : 0, dy: ours ? -2 : below ? 28 : -18};
+  });
+  return t => {                                                      // t in seconds since the start
+    const place = clamp(t / 5, 0, 1); sweep.setAttribute("x1", L + (W - L - R) * place); sweep.setAttribute("x2", L + (W - L - R) * place); sweep.setAttribute("opacity", place < 1 ? .9 : 0);
+    for (const i of items) {
+      const f = on(t, i.at * 5, .9), y = mix(ground, i.y, f); let x = i.x; i.g.setAttribute("opacity", f > 0 ? 1 : 0);
+      if (i.ours) { const e = on(t, 6, 1.2); x = X(Math.exp(mix(Math.log(i.seconds), Math.log(engine), e))); i.note.textContent = e > .5 ? `${engine} s with our engine` : `${Math.round(i.seconds)} s in PyTorch`; i.note.setAttribute("x", x + i.dx); i.note.setAttribute("y", y + 16); i.stem.setAttribute("x1", x); i.stem.setAttribute("x2", x); }
+      i.stem.setAttribute("y2", y); i.shape.setAttribute("transform", `translate(${x} ${y})`); i.label.setAttribute("x", x + i.dx); i.label.setAttribute("y", y + i.dy); i.label.setAttribute("opacity", on(t, i.at * 5 + .5, .5));
+    }
+  };
+}
+const panels = [frontier("det"), frontier("ens")]; let figureTime = calm ? 9 : -1, figureLast = 0;
+function runFigure(now) { requestAnimationFrame(runFigure); const seconds = Math.min(.2, (now - figureLast) / 1000); figureLast = now; if (figureTime < 0 || figureTime > 9) return; figureTime += seconds; panels.forEach(p => p(figureTime)); }
+panels.forEach(p => p(calm ? 9 : 0)); requestAnimationFrame(runFigure);
+new IntersectionObserver((entries, watcher) => { if (entries[entries.length - 1].isIntersecting) { figureTime = calm ? 9 : 0; watcher.disconnect(); } }, {threshold: .6}).observe($("frontier-det"));
+$("frontier-again").onclick = () => { figureTime = 0; };
 </script>
 </body>
 </html>
