@@ -18,6 +18,15 @@ def times_of_year(year: int) -> np.ndarray:
     return np.arange(np.datetime64(f"{year}-01-01T00", "h"), np.datetime64(f"{year + 1}-01-01T00", "h"), np.timedelta64(6, "h"))
 
 
+def check_times(needed: Sequence[np.datetime64], available: np.ndarray, place: str) -> None:
+    """Raise a ValueError that names the covered period if `available`, the times in `place`, lacks one of the needed times."""
+    needed = np.array(needed, dtype="datetime64[h]")
+    missing = needed[~np.isin(needed, available.astype("datetime64[h]"))]
+    if len(missing):
+        period = f"has {np.datetime64(available[0], 'h')} to {np.datetime64(available[-1], 'h')} UTC, every 6 hours" if len(available) else "has no data for this year"
+        raise ValueError(f"no ERA5 state for {missing[-1]} UTC: {place} {period}. A forecast needs its start time (00, 06, 12 or 18 UTC) and the 12 hours before it")
+
+
 class ERA5Store:
     """Several consecutive years as one long series of frames.
 
@@ -88,9 +97,10 @@ class OnlineStore:
     """A few ERA5 states straight from the public archive, with the same methods as `ERA5Store`. For forecasts from a few start times."""
 
     def __init__(self, times: Sequence[np.datetime64]) -> None:
-        """`times`: 6-hourly times in order. Nothing is downloaded until `read` is called."""
+        """`times`: 6-hourly times in order. A ValueError says so if the archive lacks one. States are downloaded when `read` is called."""
         from loocas.data.download import ERA5_FINE, open_archive
         self.times, self._archive = np.array(times, dtype="datetime64[h]"), open_archive(ERA5_FINE)
+        check_times(self.times, self._archive.time.values, "the online archive")
 
     index_of, hours, __len__ = ERA5Store.index_of, ERA5Store.hours, ERA5Store.__len__
 

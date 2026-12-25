@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Iterator, List, Sequence, Tuple
+from typing import Iterator, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
 
 from loocas.config import GRID_LAT, GRID_LON, STEPS, VAR_INDEX, VARIABLES, steps_to
-from loocas.data.store import ERA5Store, OnlineStore
+from loocas.data.store import ERA5Store, OnlineStore, check_times
 from loocas.model.checkpoint import load_model
 from loocas.rollout import past_hours, rollout
 
@@ -94,6 +94,18 @@ def save_forecast(path: Path, start: np.datetime64, forecast: Iterator[Tuple[int
     print(f"wrote {path}: {dict(ds.sizes)}")
 
 
+def open_start(start: np.datetime64, data_dir: Optional[Path]) -> ERA5Store | OnlineStore:
+    """The data for one forecast, from prepared files or online. A ValueError explains what is missing."""
+    needed = [start - np.timedelta64(h, "h") for h in (12, 6, 0)]
+    if data_dir is None:
+        return OnlineStore(needed)
+    year = start.astype("datetime64[Y]").item().year
+    years = [y for y in (year - 1, year) if (data_dir / f"{y}.npy").exists()]
+    store = ERA5Store(data_dir, years) if years else None
+    check_times(needed, store.times if store else np.array([], dtype="datetime64[h]"), str(data_dir))
+    return store
+
+
 def main() -> None:
     """Command line, see the top of this file."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -109,12 +121,11 @@ def main() -> None:
     p.add_argument("--engine", choices=["standard", "turbo"], default="standard")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = p.parse_args()
-    start = np.datetime64(a.start, "h")
-    if a.data_dir:
-        year = start.astype("datetime64[Y]").item().year
-        store = ERA5Store(a.data_dir, [y for y in (year - 1, year) if (a.data_dir / f"{y}.npy").exists()])
-    else:
-        store = OnlineStore([start - np.timedelta64(h, "h") for h in (24, 18, 12, 6, 0)])
+    try:
+        start = np.datetime64(a.start, "h")
+        store = open_start(start, a.data_dir)
+    except ValueError as error:  # a date that cannot be read or is not available
+        p.error(str(error))
     forecaster = Forecaster(a.checkpoint, a.device, a.engine)
     save_forecast(a.out, start, forecaster.run(store, store.index_of(start), steps_to(24 * a.days), a.members), a.variables, a.all_members)
 

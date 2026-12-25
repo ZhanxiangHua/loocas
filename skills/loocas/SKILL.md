@@ -34,7 +34,9 @@ Ask before you start a download over 10 GB or a training run, and say how large 
 uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --start 2020-01-01T00 --out forecast.nc
 ```
 
-- Without `--data-dir`, the starting states come from the public WeatherBench archive (ERA5, 1959 to 2022). No account is needed.
+- Without `--data-dir`, the starting states come from the public WeatherBench archive. No account is needed. It holds ERA5 from 1959-01-01T00 to
+  2021-12-31T18, every 6 hours, and a forecast needs its start and the 12 hours before. For other dates the command stops with a message. Tell the
+  user that the date is not available there; do not replace it by another date without asking. Recent dates need other data, see below.
 - `--members 0` with the deterministic checkpoint gives a deterministic forecast. That also works on a CPU, but more slowly.
 - The file has mean and spread. `--all-members` writes every member. `--variables` takes names such as `geopotential_500`.
 - `--engine turbo` is faster on NVIDIA GPUs. Its first forecast includes compilation, so it pays off for many forecasts.

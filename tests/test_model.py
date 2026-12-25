@@ -9,8 +9,9 @@ import torch
 from loocas.evaluation.evaluate import every_nth
 from loocas.config import STEPS, ModelConfig, steps_to
 from loocas.data.stats import KEYS, Normalizer
-from loocas.data.store import ERA5Store, forecast_starts, times_of_year
+from loocas.data.store import ERA5Store, check_times, forecast_starts, times_of_year
 from loocas.evaluation.metrics import fair_crps
+from loocas.inference.forecast import open_start
 from loocas.model.checkpoint import load_model, save_model
 from loocas.model.network import Loocas, count_parameters
 from loocas.model.noise import SphereNoise
@@ -121,6 +122,17 @@ class TestNumbers(unittest.TestCase):
             got = store.read([first - 1, first])
             self.assertEqual((got[0, 0, 0, 0], got[1, 68, 127, 255]), (2001.5, 2002.0))
             self.assertEqual(len(forecast_starts(store, 2002)), 730)
+
+    def test_missing_dates(self):
+        """A date without data gives an error that names the covered period."""
+        times = times_of_year(2021)
+        check_times(times[-3:], times, "the archive")
+        # after the end, not a 6-hourly time, and before the beginning
+        for time in ("2026-12-20T00", "2021-05-01T03", "2020-12-31T18"):
+            with self.assertRaisesRegex(ValueError, f"{time}.*2021-01-01T00 to 2021-12-31T18"):
+                check_times([np.datetime64(time)], times, "the archive")
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "no data for this year"):
+            open_start(np.datetime64("2020-01-01T00"), Path(folder))
 
     def test_every_nth(self):
         """A part of the year has as many 00 UTC as 12 UTC starts."""

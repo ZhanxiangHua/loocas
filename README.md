@@ -20,11 +20,20 @@ git clone <this repository> loocas && cd loocas
 uv sync                      # or: pip install -e .   or: conda env create -f environment.yml
 uv run loocas check          # what is installed, which GPU, what is missing
 
-uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --start 2020-01-01T00 --out forecast.nc
+# ensemble forecast: mean and spread of 50 members for 14 days
+uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --start 2020-01-01T00 --out ensemble.nc
+
+# deterministic forecast; also works without a GPU
+uv run loocas forecast --checkpoint checkpoints/loocas-deterministic.safetensors --members 0 --start 2020-01-01T00 --out deterministic.nc
+
+# the same with the fast engine: add --engine turbo (NVIDIA GPUs only)
+uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --start 2020-01-01T00 --out ensemble.nc --engine turbo
 ```
 
-The last command downloads the starting states (no account needed) and writes mean and spread of 50 members for 14 days. Without a GPU, use
-`--members 0` with `checkpoints/loocas-deterministic.safetensors`.
+The starting states are downloaded from the public WeatherBench archive (no account needed). It holds ERA5 from 1959 to the end of 2021; for other
+dates the command stops and says which period is available. The first forecast with `--engine turbo` is slower because it compiles, so the engine
+pays off when one Python process makes many forecasts, as in `loocas evaluate` or with `Forecaster(..., engine="turbo")`; see
+[skills/loocas](skills/loocas/SKILL.md).
 
 **With a coding agent:** give it the link to this repository and ask, for example, "make an ensemble forecast for 1 March 2020 and plot Z500".
 [AGENTS.md](AGENTS.md) and [skills/loocas](skills/loocas/SKILL.md) tell it how to set up, forecast, evaluate and train.
