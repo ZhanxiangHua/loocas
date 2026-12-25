@@ -22,7 +22,7 @@ import variants  # noqa: E402
 T0 = torch.tensor([438288.0], dtype=torch.float64)
 COMMANDS = ["loop_ablation/train.py", "loop_ablation/evaluate.py", "noise_ablation/train.py", "noise_ablation/evaluate.py", "heatwave/run.py", "cyclones/run.py",
             "other_eval/timing.py", "other_eval/skill.py", "other_eval/skill_inputs.py", "paper_figures/make_figures.py", "paper_figures/make_design.py",
-            "paper_figures/design_data.py"]
+            "paper_figures/design_data.py", "paper_figures/appendix.py", "paper_figures/appendix_data.py", "paper_figures/maps_data.py", "engine_speed/run.py"]
 
 
 class TestCommands(unittest.TestCase):

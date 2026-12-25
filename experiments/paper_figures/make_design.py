@@ -93,7 +93,7 @@ panel(3, 3, 994, 322, "(a) One forecast step: two sets of weights, ten block cal
 moist = lambda x: x * 1000  # g/kg
 globe(14, 92, 128, moist(data["now_q700"]), WATER, 0, 10)
 text(78, 76, "Weather now", 8.4, bold=True)
-text(78, 242, "69 variables\nand their last change", 7.2, SOFT)
+text(78, 242, "69 variables and\ntheir last change", 7.2, SOFT)
 arrow([(144, 156), (160, 156)])
 box(160, 100, 40, 112, "Input layers", rotation=90)
 arrow([(200, 156), (218, 156)])
@@ -102,7 +102,7 @@ ax.add_patch(FancyBboxPatch((292, 74), 366, 164, boxstyle="round,pad=6", fc="#f3
 arrow([(266, 156), (302, 156)])
 box(302, 100, 72, 112, "Shared\nblock\nA", A, size=8.6)
 box(388, 100, 72, 112, "Shared\nblock\nB", B, size=8.6)
-box(474, 100, 44, 112, "Local 3×3", rotation=90)
+box(474, 100, 44, 112, "3×3 conv.", rotation=90)
 box(532, 100, 50, 112, "Noise\nlayer", NOISE, RUST)
 box(596, 100, 44, 112, "Rescale", rotation=90)
 for x in (374, 460, 518, 582):  # between the parts of the loop
@@ -114,7 +114,7 @@ text(504, 44, "same weights in every pass", 7.6, BLUE, ha="left", bold=True)
 arrow([(180, 212), (180, 262), (322, 262), (322, 213)], SOFT)
 text(251, 276, "the input is added again at every pass", 7.2, SOFT)
 arrow([(618, 212), (618, 262), (700, 262), (700, 213)], SOFT)
-text(660, 276, "output reads all passes", 7.2, SOFT)
+text(690, 276, "the exit block also reads every pass", 7.2, SOFT)
 arrow([(640, 156), (676, 156)])
 box(676, 100, 48, 112, "Exit\nblock\nB", B)
 arrow([(724, 156), (740, 156)])
@@ -123,18 +123,18 @@ arrow([(780, 156), (798, 156)])
 for i in (2, 1, 0):  # three members, the first one in front
     globe(800 + 40 * i, 101, 110, moist(data["members_q700"][i]), WATER, 0, 10, z=3 + 0.5 * (2 - i))
 text(891, 76, "Ensemble members", 8.4, bold=True)
-text(891, 242, "each step is fed back;\nshown: day 5", 7.2, SOFT)
+text(891, 242, "the output is the next input;\nshown: day 5", 7.2, SOFT)
 for x, colour, s in ((300, A, "weights A"), (400, B, "weights B"), (500, NOISE, "noise: 0.7% of the parameters, off for the single forecast")):  # legend
     ax.add_patch(Rectangle((x, 298), 16, 12, fc=colour, ec=EDGE, lw=0.6, zorder=3))
     text(x + 22, 304, s, 7.4, SOFT, ha="left")
 
 # (b) the noise layer ----------------------------------------------------------------------------------------------------
 top = 331
-panel(3, top, 548, 326, "(b) The noise layer: four factors, multiplied")
+panel(3, top, 548, 326, "(b) The noise layer: a product of four factors")
 white = np.random.default_rng(1).standard_normal((64, 128))
 globe(18, top + 56, 104, data["field"], DIVERGING, -2.6, 2.6, coast=None)
-text(70, top + 42, "Smooth field", 8.4, RUST, bold=True)
-text(70, top + 188, "where members\ndiffer: patches as big\nas weather systems", 7.2, SOFT)
+text(70, top + 42, "Random field", 8.4, RUST, bold=True)
+text(70, top + 188, "new at every step,\nsimilar values at\nnearby points", 7.2, SOFT)
 scale = np.quantile(np.abs(data["style"]), 0.95)
 for i, row in enumerate(data["style"][:4, :22]):  # four members, 22 of 448 channels
     colours = DIVERGING(np.clip(row / (2 * scale) + 0.5, 0, 1))
@@ -142,7 +142,7 @@ for i, row in enumerate(data["style"][:4, :22]):  # four members, 22 of 448 chan
         ax.add_patch(Rectangle((154 + 4.7 * j, top + 62 + 25 * i), 4.7, 17, fc=c, ec="none", zorder=3))
     ax.add_patch(Rectangle((154, top + 62 + 25 * i), 4.7 * 22, 17, fill=False, ec=EDGE, lw=0.5, zorder=4))
 text(206, top + 42, "Member style", 8.4, RUST, bold=True)
-text(206, top + 188, "how they differ:\none random vector\nper member", 7.2, SOFT)
+text(206, top + 188, "one random factor\nper channel, own set\nfor each member", 7.2, SOFT)
 order = np.argsort(np.abs(data["strength"][0]))[::-1]
 size = np.abs(data["strength"])[:, order]
 for r in range(4):  # one line per pass: channels sorted by their strength
@@ -151,20 +151,20 @@ for r in range(4):  # one line per pass: channels sorted by their strength
 ax.plot([290, 290, 392], [top + 62, top + 160, top + 160], color=EDGE, lw=0.7, zorder=4)
 text(341, top + 42, "Learned strength", 8.4, RUST, bold=True)
 text(356, top + 80, "pass 1 to 4", 6.8, SOFT)
-text(341, top + 188, "how much, for every\nchannel, pass\nand step length", 7.2, SOFT)
+text(341, top + 188, "trained size per\nchannel, pass and\nstep length", 7.2, SOFT)
 globe(428, top + 56, 104, data["gate"][1], HEAT, 0.3, 1.9)
-text(480, top + 42, "Weather gate", 8.4, RUST, bold=True)
-text(480, top + 188, "which weather gets\nmore: a tiny network\nreads the state", 7.2, SOFT)
+text(480, top + 42, "State gate", 8.4, RUST, bold=True)
+text(480, top + 188, "small network reads\nthe state, gives a\nfactor from 0 to 2", 7.2, SOFT)
 for x in (138, 274, 411):  # multiplication signs between the factors
     text(x, top + 110, "×", 13, INK, bold=True)
 ax.plot([20, 534], [top + 216, top + 216], color="#cfd6de", lw=0.7)
 globe(20, top + 226, 84, white, DIVERGING, -2.6, 2.6, coast=None, cells=True)
 globe(290, top + 226, 84, data["field"], DIVERGING, -2.6, 2.6, coast=None)
-text(114, top + 268, "Independent noise\nper cell, as in SDL:\nCRPS 1.1–1.5% worse", 7.6, ha="left")
-text(384, top + 268, "Ours: smooth, with the\nsame statistics at\nevery place on Earth", 7.6, ha="left")
+text(114, top + 268, "SDL: every grid cell is\nindependent, so patches\nshrink towards the poles", 7.4, ha="left")
+text(384, top + 268, "Loocas: patches have the\nsame size in km from the\nequator to the poles", 7.4, ha="left")
 
 # (c) what the trained loop does ------------------------------------------------------------------------------------------
-panel(557, top, 440, 326, "(c) What the trained loop does with the noise")
+panel(557, top, 440, 326, "(c) Noise added by the trained model")
 high = np.quantile(data["loop"][0], 0.995)
 mean, weight = [], np.cos(np.deg2rad(-90 + (np.arange(64) + 0.5) * 180 / 64))
 for r in range(4):  # one globe and one bar per pass
@@ -172,14 +172,14 @@ for r in range(4):  # one globe and one bar per pass
     text(x + 49, top + 42, f"Pass {r + 1}", 8.4, BLUE, bold=True)
     globe(x, top + 54, 98, data["loop"][r], HEAT, 0, high)
     mean.append((data["loop"][r].mean(1) * weight).sum() / weight.sum())
-text(777, top + 166, "Size of the noise added at each pass (dark = more)", 7.4, SOFT)
+text(777, top + 166, "Size of the added noise at each location (dark = larger)", 7.4, SOFT)
 for r in range(4):  # share of the first pass
     x, h = 571 + 105 * r, 62 * mean[r] / mean[0]
     ax.add_patch(Rectangle((x + 24, top + 262 - h), 50, h, fc=NOISE, ec=RUST, lw=0.9, zorder=3))
     text(x + 49, top + 262 - h - 9, f"{100 * mean[r] / mean[0]:.0f}%", 8, bold=True)
 ax.plot([575, 981], [top + 262, top + 262], color=EDGE, lw=0.7)
-text(777, top + 276, "global mean, relative to pass 1", 7.2, SOFT)
-text(777, top + 304, "The loop perturbs early, then settles", 8.6, INK, bold=True)
+text(777, top + 276, "global mean of the maps above, relative to pass 1", 7.2, SOFT)
+text(777, top + 304, "Most noise enters in the first two passes", 8.6, INK, bold=True)
 
 a.out.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(a.out, dpi=400)

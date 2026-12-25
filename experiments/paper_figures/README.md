@@ -22,5 +22,21 @@ python experiments/paper_figures/design_data.py checkpoints/loocas-ensemble.safe
 uv run --with matplotlib python experiments/paper_figures/make_design.py runs/figures/design_data.npz figures/design.pdf
 ```
 
+`appendix.py` draws the figures and tables of the appendix. It needs the same files and the folder `--more-dir`:
+
+| File in `--more-dir` | Used for | Made by |
+|:--|:--|:--|
+| `spectra/loocas_*.npz`, `native_*.npz`, `ranks_loocas.npz` | spectra, table of all 69 variables, rank histograms | `appendix_data.py run`, once per checkpoint (GPU) |
+| `spectra/u_cast.npz`, `spectra/stormer.npz` | spectra | `appendix_data.py convert`, from the files of `other_eval/skill.py` |
+| `wb2_spectra/*.json` | spectra of FuXi, Pangu-Weather, GraphCast, IFS | `appendix_data.py wb2` |
+| `maps_data.npz` | global maps | `maps_data.py` (GPU) |
+
+```bash
+python experiments/paper_figures/maps_data.py checkpoints data/era5 runs/appendix/maps_data.npz
+uv run --with matplotlib python experiments/paper_figures/appendix.py --out figures --more-dir runs/appendix
+```
+
+The files behind the paper come from the evaluation with our development code, which stores the same quantities.
+
 The maps need the coastlines of Natural Earth (`ne_50m_coastline.shp`) where cartopy keeps them; the error message says where to get them.
 The table of the noise ablation is printed by [`noise_ablation/evaluate.py`](../noise_ablation).

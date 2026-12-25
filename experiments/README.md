@@ -6,6 +6,7 @@ One folder per experiment, named after the question it answers.
 |:--|:--|
 | [`other_eval/`](other_eval) | speed and skill of other published models, compared with Loocas |
 | [`loop_ablation/`](loop_ablation) | how to choose the number of loop passes in training, by model size, and against networks without shared weights |
+| [`engine_speed/`](engine_speed) | speed, memory and accuracy of the turbo engine on the GPU of this machine |
 | [`noise_ablation/`](noise_ablation) | which parts of the noise layer the ensemble needs |
 | [`cyclones/`](cyclones) | tracks of the Atlantic hurricanes of 2020, compared with IFS-ENS |
 | [`heatwave/`](heatwave) | how early Loocas and IFS-ENS see the heatwaves of 2020 and 2021 |

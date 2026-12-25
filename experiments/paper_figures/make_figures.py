@@ -107,14 +107,13 @@ def frontier() -> None:
         for name, size, t, value, marker, file in points:
             ours = "ours" in name
             ax.scatter(t, size, s=150 if ours else 60, marker=marker, c=[ramp(norm(value))], edgecolors=INK, linewidths=0.6, zorder=3)
-            ax.annotate(f"{name}  {value:+.1f}%", (turbo_time(file) if ours else t, size), xytext=(0, -16 if ours or name == "GraphCast" else 9), textcoords="offset points", ha="left" if ours else "center", fontsize=6.6, weight="bold" if ours else "normal")
-            if ours:  # the same model in our own engine
+            ax.annotate(f"{name}  {value:+.1f}%", (t, size), xytext=(8, 1) if ours else (0, -16 if name == "GraphCast" else 9), textcoords="offset points", ha="left" if ours else "center",
+                        fontsize=6.6, weight="bold" if ours else "normal")
+            if ours:  # our own engine changes the time of the same model and not its skill, so it is a note and not a second point
                 turbo = turbo_time(file)
-                ax.plot([turbo, t], [size, size], color=SOFT, lw=0.8, zorder=2)
-                ax.scatter(turbo, size, s=60, marker="*", c="white", edgecolors=INK, linewidths=0.6, zorder=3)
-                ax.annotate("fast engine", (turbo, size), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=6, color=SOFT)
-                rows.append((ref, "Loocas, fast engine", size, "--", f"{turbo:,.1f}", f"{turbo * 20 / 13:,.1f}", cell(value, "+.1f")))
-        ax.set(xscale="log", yscale="log", xlim=(2.5, 9000 if ref == "hres" else 900000), ylim=(4, 9000), xlabel="Time for 50 ten-day forecasts on one A100 (s)", title=title)
+                ax.annotate(f"{t:.0f} s; {turbo:.1f} s with our engine", (t, size), xytext=(8, -7), textcoords="offset points", ha="left", fontsize=6.2, color=SOFT)
+                rows.append((ref, "Loocas, our engine", size, "--", f"{turbo:,.1f}", f"{turbo * 20 / 13:,.1f}", cell(value, "+.1f")))
+        ax.set(xscale="log", yscale="log", xlim=(3.5, 9000 if ref == "hres" else 900000), ylim=(4, 9000), xlabel="Time for 50 ten-day forecasts on one A100 (s)", title=title)
         ax.set_ylabel("Parameters (millions)" if ax is axes[0] else "")
         ax.grid(color=GRID, lw=0.5, zorder=0)
         bar = fig.colorbar(plt.cm.ScalarMappable(norm, ramp), ax=ax, shrink=0.8, pad=0.02, aspect=22)
@@ -214,14 +213,14 @@ def loop() -> None:
         lines.append(f"{mark} & {million:.1f} & {name} & {seed} & {best} & {2 * int(rule) + 2 if fixed else calls[rule]} & {shown:.3f}" + r"\\")
     (PLACES.out / "loop_rows.tex").write_text("\n".join(lines) + "\n")
 
-    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.75), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.75), constrained_layout=True, width_ratios=[1, 1.45])
     for _, rule, _, _, score in sorted(main, key=lambda r: list(colour).index(r[1])):  # (a) one line per training rule
         k = [x for x in score if x >= 2]
         axes[0].plot(k, [score[x] for x in k], color=colour[rule], lw=1.6, ls=(0, (3, 2)) if rule == "uniform" else "-", marker="o", ms=3, label=f"fixed {rule}" if rule.isdigit() else rule.capitalize())
-    axes[0].set(xlabel="Passes K at test time", ylabel="Error / IFS-HRES", yscale="log", yticks=[1.2, 1.5, 2, 3, 4], yticklabels=["1.2", "1.5", "2", "3", "4"], title="(a) Training rule")
+    axes[0].set(xlabel="Passes K at test time", ylabel="Score (RMSE / IFS-HRES)", yscale="log", yticks=[1.2, 1.5, 2, 3, 4], yticklabels=["1.2", "1.5", "2", "3", "4"], title="(a) Training rule")
     for million, shown, shade, marker in points:  # (b) one point per run
-        axes[1].scatter(million, shown, s=26, color=shade, edgecolors="white", marker=marker, linewidths=0.6, zorder=3 if marker == "o" else 2)
-    axes[1].set(xlabel="Parameters (millions)", ylabel="Error / IFS-HRES", xscale="log", xlim=(2.2, 34), xticks=[2.7, 5.3, 9.9, 20], xticklabels=["2.7", "5.3", "9.9", "20"], title="(b) Size")
+        axes[1].scatter(shown, million, s=26, color=shade, edgecolors="white", marker=marker, linewidths=0.6, zorder=3 if marker == "o" else 2)
+    axes[1].set(ylabel="Parameters (millions)", xlabel="Score (RMSE / IFS-HRES), lower is better", yscale="log", ylim=(2.2, 34), yticks=[2.7, 5.3, 9.9, 20], yticklabels=["2.7", "5.3", "9.9", "20"], title="(b) Size")
     handles = axes[0].get_legend_handles_labels()[0] + [plt.Line2D([], [], color=SOFT, marker="s", ls="", ms=4.5, label="separate weights")]
     fig.legend(handles=handles, loc="outside lower center", ncols=6, frameon=False, fontsize=6.8)
     for ax in axes:  # same look in both panels
@@ -247,7 +246,7 @@ def passes() -> None:
         axes[0].text(*at, label, fontsize=7)
     axes[0].axhline(1, color=SOFT, lw=0.7, ls=(0, (4, 3)))
     axes[0].text(12.2, 0.96, "IFS-HRES", fontsize=6.5, color=SOFT, ha="right", va="top")
-    axes[0].set(yscale="log", ylim=(0.72, 6), yticks=[1, 2, 3, 5], yticklabels=["1", "2", "3", "5"], xticks=[1, 2, 4, 6, 8, 10, 12], xlabel="Passes K at test time", ylabel="Error / IFS-HRES (log scale)", title="(a) Training at one K fixes the loop")
+    axes[0].set(yscale="log", ylim=(0.72, 6), yticks=[1, 2, 3, 5], yticklabels=["1", "2", "3", "5"], xticks=[1, 2, 4, 6, 8, 10, 12], xlabel="Passes K at test time", ylabel="Score (RMSE / IFS-HRES)", title="(a) Training at one K fixes the loop")
     axes[0].minorticks_off()
     sweep = np.load(PLACES.loop_dir / "base_full/k_sweep.npz")
     names, leads, loops = sweep["variables"].tolist(), sweep["leads"].tolist(), sweep["loops"].tolist()
