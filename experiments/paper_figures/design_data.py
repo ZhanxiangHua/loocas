@@ -45,12 +45,14 @@ hook = layer.register_forward_hook(watch)
 before, now = store.read([start - STEPS[0][0] // 6, start])  # the first step also reads the change over the hours before it
 saved.update({f"now_{k}": now[VAR_INDEX[v]] for k, v in SHOW.items()})
 saved.update({f"change_{k}": (now - before)[VAR_INDEX[v]] for k, v in SHOW.items()})
-for lead, state in f.run(store, start, steps_to(120), members=26):  # one batch
-    pass
+state = None
+for lead, new in f.run(store, start, steps_to(120), members=26):  # one batch; keep the last two states
+    previous, state = state, new
 hook.remove()
 for k, v in SHOW.items():
     x = state[:, VAR_INDEX[v]].float()
     saved[f"members_{k}"], saved[f"spread_{k}"] = x[:3].cpu().numpy(), x.std(0).cpu().numpy()
+    saved[f"members_change_{k}"] = (x - previous[:, VAR_INDEX[v]].float())[:3].cpu().numpy()  # change over the last step
 a.out.parent.mkdir(parents=True, exist_ok=True)
 np.savez(a.out, lead=lead, **saved, **{k: np.stack(v) for k, v in seen.items()})
 for k in ("loop", "gate", "strength"):

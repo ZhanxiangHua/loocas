@@ -123,12 +123,13 @@ arrow([(640, 156), (676, 156)])
 box(676, 100, 48, 112, "Exit\nblock\nB", B)
 arrow([(724, 156), (740, 156)])
 box(740, 100, 40, 112, "Decoder", rotation=90)
-arrow([(780, 156), (798, 156)])
-for i in (2, 1, 0):  # three members, the first one in front
-    globe(800 + 40 * i, 101, 110, moist(data["members_q700"][i]), WATER, 0, 10, z=3 + 0.5 * (2 - i))
-text(891, 76, "Ensemble members", 8.4, bold=True)
-text(891, 234, "the output is the next input", 7.2, SOFT)
-for x, colour, s in ((300, A, "weights A"), (400, B, "weights B"), (500, NOISE, "noise: 0.7% of the parameters, off for the deterministic forecast")):  # legend
+for y, name, field, colours, low, high, coast in ((57, "Ensemble members", "members_q700", WATER, 0, 10, "white"), (191, "Their change", "members_change_q700", CHANGE, -5, 5, "#777777")):
+    text(894, y - 11, name, 8.4, bold=True)  # the new state and its change are both inputs of the next step
+    arrow([(780, 156), (791, 156), (791, y + 52), (805, y + 52)])
+    for i in (2, 1, 0):  # three members, the first one in front
+        globe(806 + 36 * i, y, 104, moist(data[field][i]), colours, low, high, coast=coast, z=3 + 0.5 * (2 - i))
+text(894, 308, "both are the next input", 7.2, SOFT)
+for x, colour, s in ((152, A, "weights A"), (252, B, "weights B"), (352, NOISE, "noise: 0.7% of the parameters, off for the deterministic forecast")):  # legend
     ax.add_patch(Rectangle((x, 298), 16, 12, fc=colour, ec=EDGE, lw=0.6, zorder=3))
     text(x + 22, 304, s, 7.4, SOFT, ha="left")
 
