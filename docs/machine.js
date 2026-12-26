@@ -9,7 +9,7 @@ const LAP = (STEP.exit - STEP.ring) / 4, TURN = 2 * Math.PI, RING_RADIUS = 1.78;
 const GATES = [                                                    // place on the ring as a part of one turn
   {name: "Block A", at: .13, color: "#5aa2ff", block: true}, {name: "Block B", at: .37, color: "#a58bff", block: true},
   {name: "3 × 3", at: .6, color: "#8fa7b8", small: true}, {name: "Noise", at: .87, color: "#ff8d47", small: true}];
-const PORTS = [{name: "Entry, A", angle: -.75, height: -.57, color: "#5aa2ff", f: .258}, {name: "Exit, B", angle: .75, height: .57, color: "#a58bff", f: .782}];
+const PORTS = [{name: "Entry, A", short: "Entry", angle: -.75, height: -.57, color: "#5aa2ff", f: .258}, {name: "Exit, B", short: "Exit", angle: .75, height: .57, color: "#a58bff", f: .782}];
 
 const TOKEN_VERTEX = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -157,13 +157,17 @@ class Machine {
         const small = this.width <= 860, x = small ? 0 : dx / d, y = small ? Math.sign(dy) : dy / d;      // on a phone above or below it
         g.globalAlpha = .8 + .2 * glow; g.fillStyle = color; g.textAlign = Math.abs(x) < .35 ? "center" : x > 0 ? "left" : "right"; g.textBaseline = "middle";
         g.font = `${size > .25 ? 680 : 600} ${small ? 12 : size > .25 ? 17 : 14}px Archivo, sans-serif`;
-        const half = small ? g.measureText(name).width / 2 + 6 : 0;
-        g.fillText(name, Math.max(half, Math.min(this.width - half, middle[0] + x * away)), middle[1] + y * (away + 6));
+        const half = small ? g.measureText(name).width / 2 + 6 : 0, down = middle[1] + y * (away + (small ? 3 : 6));
+        let across = middle[0] + x * away;
+        if (small) {                                               // beside the globe, not on it
+          const edge = Math.sqrt(Math.max(0, (1.05 * this.scale) ** 2 - (down - this.cy) ** 2)); if (edge) across = dx > 0 ? Math.max(across, this.cx + edge + half - 3) : Math.min(across, this.cx - edge - half + 3);
+        }
+        g.fillText(name, Math.max(half, Math.min(this.width - half, across)), down);
       }
       g.globalAlpha = 1;
     };
     for (const q of GATES) hoop(q.at * TURN, 0, q.small ? .2 : .29, q.color, this.glow([0, 1, 2, 3].map(k => STEP.ring + LAP * (k + q.at))), q.name);
-    for (const q of PORTS) hoop(q.angle, q.height, .21, q.color, this.glow([q.f]), q.name);
+    for (const q of PORTS) hoop(q.angle, q.height, .21, q.color, this.glow([q.f]), this.width <= 860 ? q.short : q.name);
   }
 
   /* Numbers for the text beside the animation. */

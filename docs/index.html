@@ -159,6 +159,7 @@ svg .strong{fill:var(--ink);font-weight:680}
 .legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:12px 0}
 .legend i{display:inline-block;width:16px;height:4px;margin-right:7px;vertical-align:middle}
 .scroll{overflow-x:auto;padding-bottom:4px}
+.short{display:none}
 table{border-collapse:collapse;font-size:13.5px;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
@@ -213,6 +214,22 @@ footer p+p{margin-top:10px}
   header nav a:nth-child(2),header nav a:nth-child(4),header nav a:nth-child(5){display:none}
   .facts{grid-template-columns:1fr 1fr;row-gap:20px}
   .wrap{padding-top:64px}
+  /* results: charts and tables fit the screen, and names get short */
+  .long{display:none}
+  .short{display:inline}
+  p.short{display:block}
+  #card{table-layout:fixed}
+  #card th,#card td:first-child{padding:4px 0;font-size:12px}
+  #card th:first-child{width:44px}
+  #card td.c{min-width:0;height:28px;font-size:11px;letter-spacing:-.03em}
+  .plate th,.plate td{padding:6px 5px}
+  .plate th:first-child{white-space:normal;padding-left:0}
+  .plate td:first-child{padding-left:0}
+  /* large enough for a finger */
+  input[type=range]{height:44px}
+  input[type=checkbox]{width:22px;height:22px;vertical-align:-6px}
+  .dial label{display:inline-block;padding:10px 0}
+  summary{padding:11px 0}
   .wrap>section+section,footer{margin-top:80px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -328,11 +345,11 @@ footer p+p{margin-top:10px}
 <p id="headline"></p>
 <p>The scores cover 732 forecasts, started at 00 and 12 UTC, with ERA5 as truth on the WeatherBench grid. The other models’ scores are the official WeatherBench files. All choices were made on 2019. ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day.</p>
 <p style="margin-top:28px"><label><b>Variable</b> &nbsp;<select id="variable"></select></label></p>
-<div class="chart"><h3>Ensemble forecasts: error compared with IFS-ENS</h3><p class="muted">CRPS difference in percent by forecast day. Below zero is better than IFS-ENS. NeuralGCM-ENS has scores for 15 of the 19 variables.</p><div class="legend" id="crps-legend"></div><div class="scroll"><svg id="crps" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="crps-table"></div></details></div>
-<div class="chart"><h3>Loocas and IFS-ENS, variable by variable</h3><p class="muted">CRPS difference in percent by forecast day. Blue: Loocas is better. Red: IFS-ENS is better.</p><div class="scroll"><table id="card"></table></div></div>
-<div class="chart"><h3>Deterministic forecasts: error compared with IFS-HRES</h3><p class="muted">RMSE difference in percent. Official IFS-HRES scores end at day 10.</p><div class="legend" id="rmse-legend"></div><div class="scroll"><svg id="rmse" viewBox="0 0 900 320" style="min-width:620px"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="rmse-table"></div></details>
+<div class="chart"><h3>Ensemble forecasts: error compared with IFS-ENS</h3><p class="muted">CRPS difference in percent by forecast day. Below zero is better than IFS-ENS. NeuralGCM-ENS has scores for 15 of the 19 variables.</p><div class="legend" id="crps-legend"></div><div class="scroll"><svg id="crps" viewBox="0 0 900 320"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="crps-table"></div></details></div>
+<div class="chart"><h3>Loocas and IFS-ENS, variable by variable</h3><p class="muted">CRPS difference in percent by forecast day. Blue: Loocas is better. Red: IFS-ENS is better.</p><p class="muted short">T: temperature, U and V: wind, Z: geopotential, Q: humidity, with the height in m or the pressure in hPa. MSL: pressure at sea level.</p><div class="scroll"><table id="card"></table></div></div>
+<div class="chart"><h3>Deterministic forecasts: error compared with IFS-HRES</h3><p class="muted">RMSE difference in percent. Official IFS-HRES scores end at day 10.</p><div class="legend" id="rmse-legend"></div><div class="scroll"><svg id="rmse" viewBox="0 0 900 320"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="rmse-table"></div></details>
 <p class="muted" style="margin-top:12px">Models trained for low RMSE, ours included, become smoother with lead time. This lowers their RMSE compared with a physical model such as IFS-HRES. The mean of the IFS ensemble is the fairer comparison at long lead times.</p></div>
-<div class="chart"><h3>Ensemble spread</h3><p class="muted">Ensemble spread divided by error. 1 is ideal.</p><div class="legend" id="spread-legend"></div><div class="scroll"><svg id="spread" viewBox="0 0 900 270" style="min-width:620px"></svg></div></div>
+<div class="chart"><h3>Ensemble spread</h3><p class="muted">Ensemble spread divided by error. 1 is ideal.</p><div class="legend" id="spread-legend"></div><div class="scroll"><svg id="spread" viewBox="0 0 900 270"></svg></div></div>
 </section>
 
 <section id="try">
@@ -378,8 +395,8 @@ function difference(part, model, baseline, variable) {
 
 /* Line chart. lines: [{name, color, values}], reference: {value, label}. */
 function lineChart(id, lines, reference, format) {
-  const svg = $(id), [, , W, H] = svg.getAttribute("viewBox").split(" ").map(Number), L = 52, R = 14, T = 12, B = 38;
-  svg.replaceChildren();
+  const svg = $(id), H = +svg.getAttribute("viewBox").split(" ")[3], W = innerWidth > 860 ? 900 : svg.parentNode.clientWidth || 360, L = innerWidth > 860 ? 52 : 38, R = 14, T = 12, B = 38;
+  svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);     // on a phone one unit is one pixel, so that the text stays readable
   const values = lines.flatMap(l => l.values).filter(v => v !== null).concat(reference.value);
   let low = Math.min(...values), high = Math.max(...values);
   const raw = (high - low || 1) / 5, power = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(k => k * power).find(s => s >= raw);
@@ -430,10 +447,13 @@ function draw() {
   lineChart("spread", spread, {value: 1, label: "ideal = 1"}, v => v === null ? "–" : v.toFixed(3));
 }
 
+/* "specific_humidity_700" -> "Q700", for narrow screens. */
+const shortName = v => ({"2m_temperature": "T2m", "mean_sea_level_pressure": "MSL", "10m_u_component_of_wind": "U10m", "10m_v_component_of_wind": "V10m"})[v] || {t: "T", u: "U", v: "V", g: "Z", s: "Q"}[v[0]] + v.split("_").pop();
+
 function scorecard() {
   let html = "<tr><th></th>" + RESULTS.days.map(d => `<th style="text-align:center">${d}</th>`).join("") + "</tr>";
   RESULTS.variables.forEach((v, i) => {
-    html += `<tr><td>${v}</td>`;
+    html += `<tr><td><span class="long">${v}</span><span class="short">${shortName(v)}</span></td>`;
     difference("crps", "Loocas", "IFS-ENS", i).forEach((x, d) => {
       const strength = x === null ? 0 : Math.min(1, Math.abs(x) / 10);
       const color = x === null ? "transparent" : `rgba(var(${x < 0 ? "--good" : "--bad"}),${(.08 + .62 * strength).toFixed(2)})`;
@@ -454,6 +474,8 @@ function headline() {
 $("variable").innerHTML = '<option value="-1">Mean of all</option>' + RESULTS.variables.map((v, i) => `<option value="${i}">${v}</option>`).join("");
 $("variable").onchange = draw;
 headline(); scorecard(); draw();
+let drawnWidth = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== drawnWidth) { drawnWidth = innerWidth; draw(); } });      // a phone also reports a change when its address bar hides
 
 /* ---- The journey: every stop has a map, a camera position and its own clock. ---- */
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
