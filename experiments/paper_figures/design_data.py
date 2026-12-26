@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from loocas.config import VAR_INDEX, steps_to
+from loocas.config import STEPS, VAR_INDEX, steps_to
 from loocas.data.store import ERA5Store
 from loocas.inference.forecast import Forecaster
 
@@ -42,8 +42,9 @@ def watch(module, inputs, output):
 
 
 hook = layer.register_forward_hook(watch)
-now = torch.from_numpy(store.read([start]))[0].numpy()
+before, now = store.read([start - STEPS[0][0] // 6, start])  # the first step also reads the change over the hours before it
 saved.update({f"now_{k}": now[VAR_INDEX[v]] for k, v in SHOW.items()})
+saved.update({f"change_{k}": (now - before)[VAR_INDEX[v]] for k, v in SHOW.items()})
 for lead, state in f.run(store, start, steps_to(120), members=26):  # one batch
     pass
 hook.remove()

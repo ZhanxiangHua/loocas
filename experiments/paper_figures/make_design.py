@@ -27,6 +27,7 @@ W, H = 1000, 660  # drawing units; the figure is 6.5 inches wide
 INK, SOFT, A, B, GRAY, NOISE, EDGE = "#16202c", "#5a6675", "#bcd6f7", "#6fa5ea", "#eef1f5", "#fbd0ae", "#2a3a4d"
 RUST, BLUE = "#c2500d", "#1d5fb4"
 WATER = LinearSegmentedColormap.from_list("water", ["#6b4a2b", "#c9a77c", "#f2ead9", "#8cc7dd", "#1f6fae", "#0b2c5e"])
+CHANGE = LinearSegmentedColormap.from_list("change", ["#5a3510", "#b98544", "#f6f3ec", "#4aa79c", "#0a4f4a"])
 HEAT = LinearSegmentedColormap.from_list("heat", ["#fdf8f3", "#fbd0ae", "#f08a3c", "#c2500d", "#5e1c00"])
 DIVERGING = LinearSegmentedColormap.from_list("noise", ["#0c3a75", "#5b9be6", "#f4f4f4", "#f39a63", "#8f3405"])
 data = np.load(a.data)
@@ -91,10 +92,13 @@ def panel(x: float, y: float, w: float, h: float, title: str) -> None:
 # (a) one forecast step --------------------------------------------------------------------------------------------------
 panel(3, 3, 994, 322, "(a) One forecast step: two sets of weights, ten block calls")
 moist = lambda x: x * 1000  # g/kg
-globe(14, 92, 128, moist(data["now_q700"]), WATER, 0, 10)
-text(78, 76, "Weather now", 8.4, bold=True)
-text(78, 242, "69 variables and\ntheir last change", 7.2, SOFT)
-arrow([(144, 156), (160, 156)])
+text(72, 46, "Weather now", 8.4, bold=True)
+globe(20, 57, 104, moist(data["now_q700"]), WATER, 0, 10)
+text(72, 180, "Past 12 h change", 8.4, bold=True)
+globe(20, 191, 104, moist(data["change_q700"]), CHANGE, -5, 5, coast="#777777")
+text(72, 308, "69 variables each", 7.2, SOFT)
+ax.plot([126, 140, 140, 126], [109, 109, 243, 243], color=EDGE, lw=1.0, zorder=5)  # both are inputs
+arrow([(140, 156), (160, 156)])
 box(160, 100, 40, 112, "Input layers", rotation=90)
 arrow([(200, 156), (218, 156)])
 box(218, 100, 48, 112, "Entry\nblock\nA", A)
@@ -123,7 +127,7 @@ arrow([(780, 156), (798, 156)])
 for i in (2, 1, 0):  # three members, the first one in front
     globe(800 + 40 * i, 101, 110, moist(data["members_q700"][i]), WATER, 0, 10, z=3 + 0.5 * (2 - i))
 text(891, 76, "Ensemble members", 8.4, bold=True)
-text(891, 242, "the output is the next input;\nshown: day 5", 7.2, SOFT)
+text(891, 234, "the output is the next input", 7.2, SOFT)
 for x, colour, s in ((300, A, "weights A"), (400, B, "weights B"), (500, NOISE, "noise: 0.7% of the parameters, off for the deterministic forecast")):  # legend
     ax.add_patch(Rectangle((x, 298), 16, 12, fc=colour, ec=EDGE, lw=0.6, zorder=3))
     text(x + 22, 304, s, 7.4, SOFT, ha="left")
@@ -160,8 +164,10 @@ for x in (138, 274, 411):  # multiplication signs between the factors
 ax.plot([20, 534], [top + 216, top + 216], color="#cfd6de", lw=0.7)
 globe(20, top + 226, 84, white, DIVERGING, -2.6, 2.6, coast=None, cells=True)
 globe(290, top + 226, 84, data["field"], DIVERGING, -2.6, 2.6, coast=None)
-text(114, top + 268, "SDL: every grid cell is\nindependent, so patches\nshrink towards the poles", 7.4, ha="left")
-text(384, top + 268, "Loocas: patches have the\nsame size in km from the\nequator to the poles", 7.4, ha="left")
+text(114, top + 242, "Cell-by-cell noise", 7.8, ha="left", bold=True)
+text(114, top + 278, "neighbours are unrelated,\nand the pattern shrinks\ntowards the poles", 7.2, SOFT, ha="left")
+text(384, top + 242, "Loocas", 7.8, RUST, ha="left", bold=True)
+text(384, top + 278, "nearby points are similar,\nwith the same pattern size\nin km everywhere", 7.2, SOFT, ha="left")
 
 # (c) what the trained loop does ------------------------------------------------------------------------------------------
 panel(557, top, 440, 326, "(c) Noise added by the trained model")
