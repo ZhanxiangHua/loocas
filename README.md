@@ -2,9 +2,12 @@
 
 **A looped Transformer for global weather forecasts, with 9.9 million parameters.**
 
-Loocas is "LoopCast" without the p and the t. Most weather models stack many different layers. Loocas has two Transformer blocks and
-applies them four times. Small adapters tell the blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop
-and turns the deterministic forecast into an ensemble.
+Most weather models stack many different layers. Loocas has two Transformer blocks and applies them four times. Small adapters tell the
+blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop and turns the deterministic forecast into an
+ensemble.
+
+**Why the name?** Loocas is "LoopCast" without the p and the t. We left the full name free on purpose: we hope that someone in the community
+builds a better looped weather model and calls it LoopCast.
 
 - **Small:** 9.9M parameters, 40 MB per checkpoint. The weights are part of this repository.
 - **Ensemble and deterministic forecasts** to 14 days, 69 variables, 1.4° grid.
