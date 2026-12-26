@@ -20,6 +20,9 @@ dist/
 # the paper
 /manuscript/
 
+# working notes
+/experiments/evaluation_discussion.md
+
 # environments of other models, and results of experiments
 /experiments/other_eval/envs/*/.venv/
 /experiments/*/results/
