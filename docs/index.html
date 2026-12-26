@@ -240,7 +240,7 @@ footer p+p{margin-top:10px}
 <body>
 <header class="night">
 <a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="58 18"/><circle cx="16" cy="16" r="4" fill="var(--noise)"/></svg>Loocas</a>
-<nav aria-label="Page"><a href="#speed">Speed</a><a href="#design">Design</a><a href="#forecasts">Examples</a><a href="#results">Results</a><a href="#try">Try it</a><a href="https://github.com/OWNER/loocas">GitHub</a></nav>
+<nav aria-label="Page"><a href="#speed">Speed</a><a href="#design">Design</a><a href="#forecasts">Examples</a><a href="#results">Results</a><a href="#try">Try it</a><a href="https://github.com/ZhanxiangHua/loocas">GitHub</a></nav>
 </header>
 
 <section class="machine night" id="top" aria-label="Loocas">
@@ -249,7 +249,7 @@ footer p+p{margin-top:10px}
 <div class="title">
 <h1>Loocas</h1>
 <p class="lead">A weather model that loops. Two Transformer blocks, applied four times, forecast the whole globe with 9.9 million parameters.</p>
-<div class="links"><a class="button main" href="https://github.com/OWNER/loocas">Code and weights</a><a class="button" href="#design">Watch how it works</a><span data-preprint></span></div>
+<div class="links"><a class="button main" href="https://github.com/ZhanxiangHua/loocas">Code and weights</a><a class="button" href="#design">Watch how it works</a><span data-preprint></span></div>
 <p class="ticker">Since you opened this page, one A100 GPU could have finished <b id="ticker">0</b> <span id="ticker-word">ensembles</span> of 50 ten-day forecasts.<i><i id="ticker-bar"></i></i></p>
 </div>
 <div class="panel">
@@ -357,13 +357,13 @@ footer p+p{margin-top:10px}
 <section id="try">
 <h2>Make a forecast</h2>
 <p>Pick any start from 1940 until about a week ago. The command downloads the starting state from public ERA5 archives by itself, and no account is needed. If a date is not available yet, it tells you the latest one that is. You can also give the link to a coding agent and ask for a forecast, an evaluation or a training run. The repository has a skill that explains each step.</p>
-<pre><code id="commands">git clone https://github.com/OWNER/loocas &amp;&amp; cd loocas
+<pre><code id="commands">git clone https://github.com/ZhanxiangHua/loocas &amp;&amp; cd loocas
 uv sync
 uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors \
     --members 50 --start 2026-12-01T00 --out forecast.nc
 
 # on NVIDIA GPUs, --engine turbo is two to three times faster after the first forecast</code></pre>
-<div class="links"><button class="button main" id="copy" style="cursor:pointer">Copy commands</button><a class="button" href="https://github.com/OWNER/loocas">Open the repository</a></div>
+<div class="links"><button class="button main" id="copy" style="cursor:pointer">Copy commands</button><a class="button" href="https://github.com/ZhanxiangHua/loocas">Open the repository</a></div>
 </section>
 
 <footer class="muted">

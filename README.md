@@ -1,6 +1,6 @@
 # Loocas
 
-**A looped Transformer for global weather forecasts, with 9.9 million parameters.**
+**A looped Transformer for global weather forecasts, with 9.9 million parameters.** See it at work on the [project page](https://zhanxianghua.github.io/loocas/).
 
 Most weather models stack many different layers. Loocas has two Transformer blocks and applies them four times. Small adapters tell the
 blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop and turns the deterministic forecast into an
@@ -19,7 +19,7 @@ builds a better looped weather model and calls it LoopCast.
 ## Quick start
 
 ```bash
-git clone <this repository> loocas && cd loocas
+git clone https://github.com/ZhanxiangHua/loocas && cd loocas
 uv sync                      # or: pip install -e .   or: conda env create -f environment.yml
 uv run loocas check          # what is installed, which GPU, what is missing
 

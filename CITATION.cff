@@ -4,5 +4,7 @@ title: "Loocas: a looped Transformer for global weather forecasts"
 type: software
 version: 0.1.0
 license: Apache-2.0
+repository-code: "https://github.com/ZhanxiangHua/loocas"
+url: "https://zhanxianghua.github.io/loocas/"
 authors:
   - name: The Loocas authors
