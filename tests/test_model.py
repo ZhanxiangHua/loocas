@@ -67,6 +67,20 @@ class TestModel(unittest.TestCase):
             self.assertTrue(torch.equal(x, y), name)
         self.assertTrue(torch.equal(norm.std, self.norm.std))
 
+    def test_recomputed_blocks_give_the_same_gradients(self):
+        """`checkpoint_blocks` saves memory and changes no gradient."""
+        model = Loocas(ModelConfig(width=64, heads=2, ffn_width=64, loops=2, grid_channels=16, decoder_channels=16)).train()
+        with torch.no_grad():
+            for p in model.parameters():  # weights behind a layer that starts at zero would have no gradient
+                p.add_(0.01 * torch.randn_like(p))
+        parameters, gradients = [p for n, p in model.named_parameters() if "noise" not in n], []
+        for model.checkpoint_blocks in (False, True):
+            prediction = model(self.observed[0], self.observed[0] - self.observed[-12], torch.tensor([12.0]), T0)
+            gradients.append(torch.autograd.grad(prediction.square().mean(), parameters))
+        for a, b in zip(*gradients, strict=True):  # every weight
+            self.assertGreater(float(a.abs().max()), 0.0)
+            self.assertTrue(torch.allclose(a, b, rtol=1e-4, atol=1e-7))
+
 
 class TestSphere(unittest.TestCase):
     """Operations on the globe."""

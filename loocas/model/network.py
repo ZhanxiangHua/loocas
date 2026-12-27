@@ -193,9 +193,10 @@ class Loocas(nn.Module):
 
         h = z + torch.tanh(gate_dynamics).to(dtype=z.dtype) * inject_dynamics + torch.tanh(gate_thermo).to(dtype=z.dtype) * inject_thermo
         c = condition + self.depth_embedder(torch.full((b,), depth, device=z.device, dtype=torch.float32)) + at_depth(self.depth_condition).unsqueeze(0).to(dtype=condition.dtype)
-        kv_a, kv_b = first if first is not None else (None, None)
-        h, kv_a = self._recompute(lambda x_, c_: self.core_a.loop_pass(x_, c_, self.rope, depth, w, kv_a), h, c)
-        z, kv_b = self._recompute(lambda x_, c_: self.core_b.loop_pass(x_, c_, self.rope, depth, w, kv_b), h, c)
+        # `first_a` and `first_b` must keep their values: a recomputed block runs again in the backward pass and reads them then
+        first_a, first_b = first if first is not None else (None, None)
+        h, kv_a = self._recompute(lambda x_, c_: self.core_a.loop_pass(x_, c_, self.rope, depth, w, first_a), h, c)
+        z, kv_b = self._recompute(lambda x_, c_: self.core_b.loop_pass(x_, c_, self.rope, depth, w, first_b), h, c)
 
         # 3x3 stencil on the token grid: exchange with the direct neighbours
         grid = self.stencil_norm(z).transpose(1, 2).reshape(b, d, self.rows, self.columns)
