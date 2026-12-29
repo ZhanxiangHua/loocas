@@ -20,15 +20,15 @@ uv run python -m unittest tests.test_turbo    # needs an NVIDIA GPU
 | Path | Content |
 |:--|:--|
 | `loocas/config.py` | variables, grid, years, forecast steps, model size |
-| `loocas/model/` | `network.py` (one step), `layers.py`, `noise.py`, `sphere.py`, `solar.py`, `checkpoint.py` |
+| `loocas/model/` | `network.py` (one step), `layers.py`, `grid_state.py` (the loop's state at full resolution), `noise.py`, `sphere.py`, `solar.py`, `checkpoint.py` |
 | `loocas/rollout.py` | chains steps; used by training, evaluation and inference |
 | `loocas/data/` | download, statistics, reading, training samples |
-| `loocas/training/` | `train.py` (all stages), `losses.py`, `optim.py`, `validate.py`; settings in `configs/loocas.yaml` |
+| `loocas/training/` | `train.py` (all stages), `losses.py`, `optim.py`, `precision.py`, `validate.py`; settings in `configs/loocas.yaml`, those of the first version (attention blocks only) in `configs/attention_only.yaml` |
 | `loocas/inference/` | `forecast.py`; `turbo/` is the fast engine |
 | `loocas/evaluation/` | WeatherBench scores and comparison with other models |
 | `scores/` | our 2020 scores in the WeatherBench format |
 | `docs/` | project page: `machine.js` is the opening animation, `film.js` the film of one pass, `globe-view.js` the globe; `make_results.py`, `make_globe.py` and `make_film.py` write its data; after a change to `model/network.py` record the film again |
-| `experiments/` | one folder per experiment; `other_eval/` times other published models (`timing.py`, one file per model in `models/`, one environment per family in `envs/`), `loop_ablation/` tests how to train the loop, `noise_ablation/` which parts of the noise layer matter, `heatwave/` and `cyclones/` compare forecasts of heatwaves and hurricane tracks, `engine_speed/` measures the turbo engine on one GPU, `paper_figures/` draws the figures |
+| `experiments/` | one folder per experiment; `other_eval/` times other published models (`timing.py`, one file per model in `models/`, one environment per family in `envs/`), `loop_ablation/` tests how to train the loop, `convnext_loop/` which convolutions to add to it, `noise_ablation/` which parts of the noise layer matter, `heatwave/` and `cyclones/` compare forecasts of heatwaves and hurricane tracks, `engine_speed/` measures the turbo engine on one GPU, `paper_figures/` draws the figures |
 
 ## Rules
 

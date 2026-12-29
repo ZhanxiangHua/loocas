@@ -19,7 +19,7 @@ import torch
 from safetensors import safe_open
 from torch import nn
 
-from loocas.config import ModelConfig
+from loocas.config import saved_config
 from loocas.data.stats import Normalizer
 from loocas.model.network import Loocas
 from loocas.model.noise import SphereNoise, draw_style, pairs
@@ -125,10 +125,10 @@ def freeze(model: Loocas, variant: str, several_steps: bool) -> None:
 def load(path: Path | str, device: torch.device | str, variant: str) -> Tuple[Loocas, Normalizer]:
     """As loocas.model.checkpoint.load_model, for a released model or for one that was trained as this variant."""
     with safe_open(str(path), framework="pt") as f:
-        config = {k: tuple(v) if isinstance(v, list) else v for k, v in json.loads(f.metadata()["config"]).items()}
+        config = saved_config(json.loads(f.metadata()["config"]))
         tensors: Dict[str, torch.Tensor] = {k: f.get_tensor(k) for k in f.keys()}
     norm = Normalizer({k.removeprefix("stats."): v for k, v in tensors.items() if k.startswith("stats.")})
-    model = apply(Loocas(ModelConfig(**config)), variant)
+    model = apply(Loocas(config), variant)
     missing, unknown = model.load_state_dict({k: v for k, v in tensors.items() if not k.startswith("stats.")}, strict=False)
     assert not unknown and all(k.endswith(".rho") for k in missing), f"{path} does not fit the variant {variant}: {missing} {unknown}"
     if "no_gate" in split(variant):

@@ -59,12 +59,12 @@ def depth_weights(depth: float, centers: torch.Tensor) -> torch.Tensor:
 class ScalarEmbedder(nn.Module):
     """Turns a number (step length in days, or loop depth) into a conditioning vector."""
 
-    def __init__(self, width: int, frequencies: int = 64) -> None:
-        """`frequencies`: size of the sine-cosine features before the small network."""
+    def __init__(self, width: int, hidden: int, frequencies: int = 64) -> None:
+        """`hidden`: width of the small network. `frequencies`: size of the sine-cosine features before it."""
         super().__init__()
         half = frequencies // 2
         self.register_buffer("freqs", torch.exp(-math.log(10000.0) * torch.arange(0, half, dtype=torch.float32) / max(half - 1, 1)), persistent=False)
-        self.mlp = nn.Sequential(nn.Linear(frequencies, width), nn.SiLU(), nn.Linear(width, width))
+        self.mlp = nn.Sequential(nn.Linear(frequencies, hidden), nn.SiLU(), nn.Linear(hidden, width))
 
     def forward(self, value: torch.Tensor) -> torch.Tensor:
         """(B,) -> (B, width)."""

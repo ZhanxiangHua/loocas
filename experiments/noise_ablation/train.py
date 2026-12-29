@@ -68,8 +68,10 @@ def main() -> None:
     variants.split(a.variant)
     released.load_model = lambda path, device: variants.load(path, device, a.variant)
     validate.rollout = forget_first(validate.rollout)
-    config = Path(__file__).resolve().parents[2] / "configs/loocas.yaml"
-    trainer = Trainer(a, released.load_stages(config, (SHORT if a.short else LONG) + a.set))
+    config = Path(__file__).resolve().parents[2] / "configs/attention_only.yaml"  # the network of this study
+    stages = released.load_stages(config, (SHORT if a.short else LONG) + a.set)
+    stages.pop("network")
+    trainer = Trainer(a, stages)
     if trainer.rank == 0:
         about = {"variant": a.variant, "seed": a.seed, "init": str(a.init), "stages": {s: trainer.stages[s] for s in STAGES}}
         (a.out_dir / "run.json").write_text(json.dumps(about, indent=1))

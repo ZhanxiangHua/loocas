@@ -1,5 +1,7 @@
 # Loop study
 
+The networks of this study are the first version of Loocas, with attention blocks only (`configs/attention_only.yaml`).
+
 **Question:** how should the number of loop passes K be chosen in training, how many are useful, and does sharing weights pay off?
 
 **Result after two epochs** (19 runs, mostly one per setting; two runs that differ only in the seed are up to 0.7% apart):

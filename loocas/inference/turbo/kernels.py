@@ -1499,3 +1499,171 @@ def state_update(
 def _fake_state_update(x_phys, dec_head, uout, d_std, d_mean, hum_u8):
     """Shapes and types only, for torch.compile."""
     return torch.empty_like(x_phys)
+
+
+# ---- The state at full resolution: tokens in, 7x7 filters with LayerNorm, channel mixing, tokens out ----
+@triton.jit
+def _grid_enter_kernel(G, UP, OUT, H: tl.constexpr, W: tl.constexpr, C: tl.constexpr, TILE_C: tl.constexpr, PIX_TILE: tl.constexpr):
+    """One thread block handles PIX_TILE pixels of a row and TILE_C channels: G + the part of the token that belongs to the pixel."""
+    row = tl.program_id(0).to(tl.int64)
+    col = tl.program_id(1) * PIX_TILE + tl.arange(0, PIX_TILE)
+    c = tl.program_id(2) * TILE_C + tl.arange(0, TILE_C)
+    b = row // H
+    r = row - b * H
+    token = (b * (H // 2) + (r >> 1)) * (W // 2) + (col >> 1)
+    part = (r & 1) * 2 + (col & 1)
+    at = (row * W + col)[:, None] * C + c[None, :]
+    x = tl.load(G + at) + tl.load(UP + (token * 4 + part)[:, None] * C + c[None, :]).to(tl.float32)
+    tl.store(OUT + at, x)
+
+
+@torch.library.custom_op("loocas::grid_enter", mutates_args=())
+def grid_enter(grid: torch.Tensor, up: torch.Tensor) -> torch.Tensor:
+    """grid (B, H, W, C) + tokens (B, N, 4 * C), whose features are ordered by pixel of the 2x2 patch and then by channel."""
+    b, h, w, c = grid.shape
+    out = torch.empty_like(grid)
+    _grid_enter_kernel[(b * h, w // 16, c // 64)](grid, up, out, H=h, W=w, C=c, TILE_C=64, PIX_TILE=16, num_warps=4)
+    return out
+
+
+@grid_enter.register_fake
+def _fake_grid_enter(grid, up):
+    """Shapes and types only, for torch.compile."""
+    return torch.empty_like(grid)
+
+
+@triton.jit
+def _filter_norm_kernel(
+    X, WEIGHT, OUT,
+    H: tl.constexpr, W: tl.constexpr, C: tl.constexpr, TILE_C: tl.constexpr, ROWS: tl.constexpr, COLUMNS: tl.constexpr,
+):
+    """One thread block handles a patch of ROWS x COLUMNS pixels and all channels: a 7x7 filter for every channel, then LayerNorm over the channels.
+
+    Neighbouring pixels share most of their neighbours, so a patch reads little from slow memory. A row beyond a pole is the nearest row on
+    the other side of the globe, shifted by half a circle. C = 3 * TILE_C."""
+    patch_row = tl.program_id(0).to(tl.int64)
+    pixels = tl.arange(0, ROWS * COLUMNS)
+    b = patch_row // (H // ROWS)
+    r = (patch_row - b * (H // ROWS)) * ROWS + pixels // COLUMNS
+    col = tl.program_id(1) * COLUMNS + pixels % COLUMNS
+    offs = tl.arange(0, TILE_C)
+
+    y0 = tl.zeros([ROWS * COLUMNS, TILE_C], dtype=tl.float32)
+    y1 = tl.zeros([ROWS * COLUMNS, TILE_C], dtype=tl.float32)
+    y2 = tl.zeros([ROWS * COLUMNS, TILE_C], dtype=tl.float32)
+    # the 49 neighbours
+    for i in tl.static_range(7):
+        q = r + i - 3
+        south, north = q < 0, q >= H
+        line = tl.where(south, -1 - q, tl.where(north, 2 * H - 1 - q, q))
+        turn = tl.where(south | north, W // 2, 0)
+        for j in tl.static_range(7):
+            at = (((b * H + line) * W + ((col + j - 3 + turn) & (W - 1))) * C)[:, None] + offs[None, :]
+            w = WEIGHT + (i * 7 + j) * C + offs
+            y0 += tl.load(w)[None, :] * tl.load(X + at).to(tl.float32)
+            y1 += tl.load(w + TILE_C)[None, :] * tl.load(X + at + TILE_C).to(tl.float32)
+            y2 += tl.load(w + 2 * TILE_C)[None, :] * tl.load(X + at + 2 * TILE_C).to(tl.float32)
+    mean = ((tl.sum(y0, axis=1) + tl.sum(y1, axis=1) + tl.sum(y2, axis=1)) / C)[:, None]
+    y0, y1, y2 = y0 - mean, y1 - mean, y2 - mean
+    rstd = tl.math.rsqrt((tl.sum(y0 * y0, axis=1) + tl.sum(y1 * y1, axis=1) + tl.sum(y2 * y2, axis=1)) / C + 1e-6)[:, None]
+    at = (((b * H + r) * W + col) * C)[:, None] + offs[None, :]
+    tl.store(OUT + at, (y0 * rstd).to(OUT.dtype.element_ty))
+    tl.store(OUT + at + TILE_C, (y1 * rstd).to(OUT.dtype.element_ty))
+    tl.store(OUT + at + 2 * TILE_C, (y2 * rstd).to(OUT.dtype.element_ty))
+
+
+@torch.library.custom_op("loocas::filter_norm", mutates_args=())
+def filter_norm(x: torch.Tensor, weight: torch.Tensor, out_dtype: torch.dtype) -> torch.Tensor:
+    """LayerNorm(7x7 depthwise convolution on the sphere). x: (B, H, W, C); weight: (49, C) in float32."""
+    b, h, w, c = x.shape
+    out = torch.empty(x.shape, device=x.device, dtype=out_dtype)
+    _filter_norm_kernel[(b * h // 4, w // 16)](x, weight, out, H=h, W=w, C=c, TILE_C=c // 3, ROWS=4, COLUMNS=16, num_warps=8)
+    return out
+
+
+@filter_norm.register_fake
+def _fake_filter_norm(x, weight, out_dtype: torch.dtype):
+    """Shapes and types only, for torch.compile."""
+    return torch.empty(x.shape, device=x.device, dtype=out_dtype)
+
+
+@triton.jit
+def _mix_channels_kernel(
+    X, Y, W1, B1, W2, B2, OUT, LOW,
+    C: tl.constexpr, HIDDEN: tl.constexpr, TILE_C: tl.constexpr, TILE_H: tl.constexpr, BLOCK_M: tl.constexpr,
+):
+    """One thread block handles BLOCK_M pixels: X + W2 gelu(W1 Y + B1) + B2. The wide features in the middle never leave the registers. C = 3 * TILE_C."""
+    pixel = tl.program_id(0).to(tl.int64) * BLOCK_M + tl.arange(0, BLOCK_M)
+    offs = tl.arange(0, TILE_C)
+    at = pixel[:, None] * C + offs[None, :]
+    y0, y1, y2 = tl.load(Y + at), tl.load(Y + at + TILE_C), tl.load(Y + at + 2 * TILE_C)
+    o0 = tl.zeros([BLOCK_M, TILE_C], dtype=tl.float32)
+    o1 = tl.zeros([BLOCK_M, TILE_C], dtype=tl.float32)
+    o2 = tl.zeros([BLOCK_M, TILE_C], dtype=tl.float32)
+    hidden = tl.arange(0, TILE_H)
+    # groups of features in the middle; "ieee": in float32, Triton would otherwise shorten the inputs to 10 bits
+    for h0 in range(0, HIDDEN, TILE_H):
+        w = (h0 + hidden)[None, :] + offs[:, None] * HIDDEN                       # both matrices are stored as (C, HIDDEN)
+        m = tl.dot(y0, tl.load(W1 + w), input_precision="ieee")
+        m = tl.dot(y1, tl.load(W1 + w + TILE_C * HIDDEN), m, input_precision="ieee")
+        m = tl.dot(y2, tl.load(W1 + w + 2 * TILE_C * HIDDEN), m, input_precision="ieee")
+        m = _gelu(m + tl.load(B1 + h0 + hidden)[None, :]).to(Y.dtype.element_ty)
+        o0 = tl.dot(m, tl.trans(tl.load(W2 + w)), o0, input_precision="ieee")
+        o1 = tl.dot(m, tl.trans(tl.load(W2 + w + TILE_C * HIDDEN)), o1, input_precision="ieee")
+        o2 = tl.dot(m, tl.trans(tl.load(W2 + w + 2 * TILE_C * HIDDEN)), o2, input_precision="ieee")
+    o0 += tl.load(X + at) + tl.load(B2 + offs)[None, :]
+    o1 += tl.load(X + at + TILE_C) + tl.load(B2 + TILE_C + offs)[None, :]
+    o2 += tl.load(X + at + 2 * TILE_C) + tl.load(B2 + 2 * TILE_C + offs)[None, :]
+    tl.store(OUT + at, o0)
+    tl.store(OUT + at + TILE_C, o1)
+    tl.store(OUT + at + 2 * TILE_C, o2)
+    tl.store(LOW + at, o0.to(LOW.dtype.element_ty))
+    tl.store(LOW + at + TILE_C, o1.to(LOW.dtype.element_ty))
+    tl.store(LOW + at + 2 * TILE_C, o2.to(LOW.dtype.element_ty))
+
+
+@torch.library.custom_op("loocas::mix_channels", mutates_args=())
+def mix_channels(x: torch.Tensor, y: torch.Tensor, w1: torch.Tensor, b1: torch.Tensor, w2: torch.Tensor, b2: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    """(x + w2 gelu(w1 y + b1) + b2 in float32, the same in the precision of y). w1, w2: (C, hidden); b1, b2 in float32."""
+    b, h, w, c = x.shape
+    out, low = torch.empty_like(x), torch.empty_like(y)
+    _mix_channels_kernel[(b * h * w // 64,)](x, y, w1, b1, w2, b2, out, low, C=c, HIDDEN=w1.shape[1], TILE_C=c // 3, TILE_H=64, BLOCK_M=64, num_warps=4, num_stages=2)
+    return out, low
+
+
+@mix_channels.register_fake
+def _fake_mix_channels(x, y, w1, b1, w2, b2):
+    """Shapes and types only, for torch.compile."""
+    return torch.empty_like(x), torch.empty_like(y)
+
+
+@triton.jit
+def _grid_leave_kernel(X, OUT, TOKENS, H: tl.constexpr, W: tl.constexpr, C: tl.constexpr, BLOCK_C: tl.constexpr):
+    """One thread block per pixel: RMS norm, written as a pixel and as a part of its token."""
+    pid = tl.program_id(0).to(tl.int64)
+    row, col = pid // W, pid % W
+    b = row // H
+    r = row - b * H
+    offs = tl.arange(0, BLOCK_C)
+    mask = offs < C
+    x = tl.load(X + pid * C + offs, mask=mask, other=0.0)
+    x = x * tl.math.rsqrt(tl.sum(x * x, axis=0) / C + 1e-6)
+    tl.store(OUT + pid * C + offs, x, mask=mask)
+    token = (b * (H // 2) + (r >> 1)) * (W // 2) + (col >> 1)
+    tl.store(TOKENS + (token * 4 + (r & 1) * 2 + (col & 1)) * C + offs, x.to(TOKENS.dtype.element_ty), mask=mask)
+
+
+@torch.library.custom_op("loocas::grid_leave", mutates_args=())
+def grid_leave(x: torch.Tensor, out_dtype: torch.dtype) -> Tuple[torch.Tensor, torch.Tensor]:
+    """(RMS norm of x, the same as tokens (B, N, 4 * C)) in the order of `grid_enter`."""
+    b, h, w, c = x.shape
+    out, tokens = torch.empty_like(x), torch.empty((b, h * w // 4, 4 * c), device=x.device, dtype=out_dtype)
+    _grid_leave_kernel[(b * h * w,)](x, out, tokens, H=h, W=w, C=c, BLOCK_C=triton.next_power_of_2(c), num_warps=2)
+    return out, tokens
+
+
+@grid_leave.register_fake
+def _fake_grid_leave(x, out_dtype: torch.dtype):
+    """Shapes and types only, for torch.compile."""
+    b, h, w, c = x.shape
+    return torch.empty_like(x), torch.empty((b, h * w // 4, 4 * c), device=x.device, dtype=out_dtype)

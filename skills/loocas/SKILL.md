@@ -11,7 +11,7 @@ Global forecasts to 14 days: 69 variables on a 1.4° grid. One code base, three 
 |:--|:--|
 | `loocas-ensemble.safetensors` | ensemble forecasts with any number of members |
 | `loocas-deterministic.safetensors` | deterministic forecast |
-| `loocas-rollout.safetensors` | only for training: both models above were trained from it |
+| `loocas-rollout.safetensors` | only for training: the ensemble was trained from it |
 
 ## First: find out what the user wants and what they have
 
@@ -73,9 +73,9 @@ uv run loocas compare --ours scores/loocas_ens_vs_era5_240x121_2020.nc --ref-dir
 
 ## Repeat the experiments of the paper
 
-Each folder in `experiments/` has a `README.md` with the question, the commands and the result: `loop_ablation/` (number of loop passes),
+Each folder in `experiments/` has a `README.md` with the question, the commands and the result: `loop_ablation/` (number of loop passes), `convnext_loop/` (convolutions in the loop),
 `noise_ablation/` (parts of the noise layer), `heatwave/`, `cyclones/` (hurricane tracks), `other_eval/` (other models), `paper_figures/` (all figures). First run
-`python -m unittest tests.test_experiments`, which needs no GPU or data. The two ablations train on 4 GPUs for hours: ask before starting them.
+`python -m unittest tests.test_experiments`, which needs no GPU or data. The ablations train on 4 GPUs for hours: ask before starting them.
 
 ## Time other models on the user's GPU
 
@@ -125,7 +125,8 @@ uv run torchrun --standalone --nproc_per_node=4 -m loocas train --data-dir data/
 
 | Name | Value | Meaning |
 |:--|:--|:--|
-| `loops` | 4 | how often the two shared blocks are applied in one forecast step |
+| `loops` | 4 | how often the shared blocks are applied in one forecast step; fixed, because every pass has its own 7×7 filters |
+| `grid_state_channels` | 192 | size of the loop's second state, which keeps every grid cell; 0 = attention blocks only, as in the first version |
 | `STEPS` | 12 h to day 3, then 24 h | 17 forecast steps to day 14 |
 | `noise_factor` | 0.235 | overall noise scale, as in SDL; learned gains decide how much is used |
 | `spectral` | 0.3 or 0.5 | weight of the loss that keeps small scales realistic |

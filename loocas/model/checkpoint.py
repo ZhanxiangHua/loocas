@@ -10,7 +10,7 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 
-from loocas.config import ModelConfig
+from loocas.config import saved_config
 from loocas.data.stats import Normalizer
 from loocas.model.network import Loocas
 
@@ -28,10 +28,10 @@ def save_model(path: Path | str, model: Loocas, norm: Normalizer, info: Optional
 def load_model(path: Path | str, device: torch.device | str = "cpu") -> Tuple[Loocas, Normalizer]:
     """Read a model written by `save_model`. Returns the network in evaluation mode and its normalisation."""
     with safe_open(str(path), framework="pt") as f:
-        config = {k: tuple(v) if isinstance(v, list) else v for k, v in json.loads(f.metadata()["config"]).items()}
+        config = saved_config(json.loads(f.metadata()["config"]))
         tensors = {k: f.get_tensor(k) for k in f.keys()}
     norm = Normalizer({k.removeprefix("stats."): v for k, v in tensors.items() if k.startswith("stats.")})
-    model = Loocas(ModelConfig(**config))
+    model = Loocas(config)
     model.load_state_dict({k: v for k, v in tensors.items() if not k.startswith("stats.")})
     model.set_normalization(norm.arrays["state_mean"], norm.arrays["state_std"])
     return model.to(device).eval(), norm.to(device)

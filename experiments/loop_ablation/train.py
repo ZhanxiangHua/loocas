@@ -2,7 +2,7 @@
 
     torchrun --standalone --nproc_per_node=4 experiments/loop_ablation/train.py --data-dir data/era5 --out-dir runs/loop/x1_poisson --size x1 --loops poisson
 
-Everything but the tested choice is the first stage ("base") of Loocas, with two epochs instead of 55, a schedule scaled to that length, and
+The network is the first version of Loocas, with attention blocks only. Everything but the tested choice is the first stage ("base") of Loocas, with two epochs instead of 55, a schedule scaled to that length, and
 without the extra loss in the middle of the loop, so that the way K is drawn is the only difference between runs. The same command
 continues an interrupted run.
 
@@ -27,7 +27,7 @@ import torch.distributed as dist
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
-from loocas.config import ModelConfig
+from loocas.config import ATTENTION_ONLY, ModelConfig
 from loocas.model.network import Loocas, count_parameters
 from loocas.training import train as released
 
@@ -102,8 +102,8 @@ class Trainer(released.Trainer):
         """Replace the network that the released trainer would build."""
         width, ffn = SIZES[a.size]
         self.train_k = a.loops
-        config = ModelConfig(width=width, heads=width // 32, ffn_width=ffn, loops=int(a.loops) if a.loops.isdigit() else 4)
-        released.Loocas = lambda: Network(config, a.flat)
+        config = ModelConfig(width=width, heads=width // 32, ffn_width=ffn, loops=int(a.loops) if a.loops.isdigit() else 4, **{**ATTENTION_ONLY, "embedder_width": width})
+        released.Loocas = lambda *_: Network(config, a.flat)
         super().__init__(a, stages)
 
     def prepare(self, c: dict) -> None:

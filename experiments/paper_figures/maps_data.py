@@ -22,7 +22,7 @@ p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDes
 p.add_argument("checkpoints", type=Path, help="folder with both checkpoints")
 p.add_argument("data_dir", type=Path)
 p.add_argument("out", type=Path)
-p.add_argument("--start", default="2020-12-23T12")
+p.add_argument("--start", default="2020-05-26T00")
 a = p.parse_args()
 store, index = ERA5Store(a.data_dir, [2020, 2021]), [VAR_INDEX[v] for v in VARIABLES]
 start, saved = store.index_of(np.datetime64(a.start, "h")), {}

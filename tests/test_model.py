@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from loocas.evaluation.evaluate import every_nth
-from loocas.config import STEPS, ModelConfig, steps_to
+from loocas.config import ATTENTION_ONLY, STEPS, ModelConfig, saved_config, steps_to
 from loocas.data.download import coarsen_2x, quarter_degree_weights, recent_times
 from loocas.data.stats import KEYS, Normalizer
 from loocas.data.store import ERA5Store, check_times, forecast_starts, times_of_year
@@ -32,12 +32,13 @@ class TestModel(unittest.TestCase):
         """One small untrained model for all tests."""
         torch.manual_seed(0)
         cls.norm = Normalizer({k: torch.ones(69) if k.endswith("std") else torch.zeros(69) for k in KEYS})
-        cls.model = Loocas(ModelConfig(width=64, heads=2, ffn_width=128, loops=2, grid_channels=16, decoder_channels=16)).eval()
+        cls.model = Loocas(ModelConfig(width=64, heads=2, ffn_width=128, loops=2, grid_channels=16, decoder_channels=16, grid_state_channels=24)).eval()
         cls.observed = {h: torch.randn(1, 69, 128, 256).abs() for h in (0, -12, -24)}
 
     def test_size(self):
         """The released model has 9.9 million parameters."""
-        self.assertEqual(count_parameters(Loocas()), 9_928_019)
+        self.assertEqual(count_parameters(Loocas()), 9_919_507)
+        self.assertEqual(count_parameters(Loocas(ModelConfig(**ATTENTION_ONLY))), 9_928_019)  # the first version
 
     def test_untrained_model_predicts_no_change(self):
         """The first forecast of an untrained model is the starting state."""
@@ -68,18 +69,24 @@ class TestModel(unittest.TestCase):
         self.assertTrue(torch.equal(norm.std, self.norm.std))
 
     def test_recomputed_blocks_give_the_same_gradients(self):
-        """`checkpoint_blocks` saves memory and changes no gradient."""
-        model = Loocas(ModelConfig(width=64, heads=2, ffn_width=64, loops=2, grid_channels=16, decoder_channels=16)).train()
+        """`checkpoint_blocks` and `recompute_grid` save memory and change no gradient."""
+        model = Loocas(ModelConfig(width=64, heads=2, ffn_width=64, loops=2, grid_channels=16, decoder_channels=16, grid_state_channels=24)).train()
         with torch.no_grad():
             for p in model.parameters():  # weights behind a layer that starts at zero would have no gradient
                 p.add_(0.01 * torch.randn_like(p))
         parameters, gradients = [p for n, p in model.named_parameters() if "noise" not in n], []
-        for model.checkpoint_blocks in (False, True):
+        for model.checkpoint_blocks, model.recompute_grid in ((False, False), (True, True)):
             prediction = model(self.observed[0], self.observed[0] - self.observed[-12], torch.tensor([12.0]), T0)
             gradients.append(torch.autograd.grad(prediction.square().mean(), parameters))
         for a, b in zip(*gradients, strict=True):  # every weight
             self.assertGreater(float(a.abs().max()), 0.0)
             self.assertTrue(torch.allclose(a, b, rtol=1e-4, atol=1e-7))
+
+
+    def test_files_of_the_first_version(self):
+        """Their size does not mention the full-resolution state, and they still load as they were."""
+        old = {k: v for k, v in vars(ModelConfig(core_lora_rank=28)).items() if not k.startswith(("grid_state", "embedder"))}
+        self.assertEqual(saved_config(old), ModelConfig(**ATTENTION_ONLY))
 
 
 class TestSphere(unittest.TestCase):

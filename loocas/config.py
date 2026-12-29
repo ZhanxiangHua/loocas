@@ -67,9 +67,13 @@ class ModelConfig:
     grid_channels: int = 64                              # full-resolution stem
     decoder_channels: int = 96                           # full-resolution decoder
     modulation_rank: int = 32                            # low-rank adaLN
-    core_lora_rank: int = 28                             # LoRA that adapts the core blocks to the loop number
+    core_lora_rank: int = 8                              # LoRA that adapts the core blocks to the loop number
     end_lora_rank: int = 40                              # LoRA that turns the core blocks into prelude and coda
     depth_bases: int = 4                                 # basis functions over loop depth
+    embedder_width: int = 128                            # hidden features of the embedders of step length and loop depth
+    grid_state_channels: int = 192                       # features of the loop's second state, at full resolution; 0 = no such state
+    grid_state_blocks: int = 2                           # different ConvNeXt blocks that work on it
+    grid_state_repeats: int = 3                          # how often they run in every pass
     location_channels: int = 16                          # learned features of each location
     patch_features: int = 6                              # features per input channel and token
     noise_channels: int = 32                             # noise fields in the loop, per mixture component
@@ -81,3 +85,15 @@ class ModelConfig:
     noise_factor: float = 0.235                          # overall scale of the noise, as in SDL
     loop_noise_spectrum: Tuple[float, float] = (18.0, 2.0)    # Matern (tau, alpha): roughly 350-900 km
     grid_noise_spectrum: Tuple[float, float] = (72.0, 1.25)   # Matern (tau, alpha): roughly 90-180 km
+
+
+# The first version of Loocas has attention blocks only. The loop study and the first released weights use it.
+ATTENTION_ONLY = {"core_lora_rank": 28, "embedder_width": 448, "grid_state_channels": 0}
+
+
+def saved_config(values: Dict) -> ModelConfig:
+    """The size of a stored model. Files of the first version do not mention the full-resolution state."""
+    values = {k: tuple(v) if isinstance(v, list) else v for k, v in values.items()}
+    if "grid_state_channels" not in values:
+        values = {**values, "grid_state_channels": 0, "embedder_width": values["width"]}
+    return ModelConfig(**values)

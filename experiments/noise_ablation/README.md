@@ -1,5 +1,7 @@
 # Ablation of the noise layer
 
+The networks of this study are the first version of Loocas, with attention blocks only (`configs/attention_only.yaml`).
+
 **Question:** which parts of the noise layer does the ensemble need?
 
 **Result:** smooth noise on the sphere and the gate that reads the weather. Noise memory between steps and three spatial scales bring nothing,

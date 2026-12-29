@@ -2,8 +2,8 @@
 
 **A looped Transformer for global weather forecasts, with 9.9 million parameters.** See it at work on the [project page](https://zhanxianghua.github.io/loocas/).
 
-Most weather models stack many different layers. Loocas has two Transformer blocks and applies them four times. Small adapters tell the
-blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop and turns the deterministic forecast into an
+Most weather models stack many different layers. Loocas applies the same few blocks four times: two ConvNeXt blocks that refine every grid cell, and
+two Transformer blocks that look at the whole globe. Small adapters tell the blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop and turns the deterministic forecast into an
 ensemble.
 
 **Why the name?** Loocas is "LoopCast" without the p and the t. We left the full name free on purpose: we hope that someone in the community
@@ -101,26 +101,31 @@ engine at every lead time we compared, and the spread-skill ratio by less than 0
 ```
 state, last change, sunlight, orography
    │
-   ├─ input layers ─► 8,192 tokens (2×2 grid cells each)
+   ├─ input layers ─► full-resolution state (every grid cell) and 8,192 tokens (2×2 grid cells each)
    │
-   ├─ entry block A ─► [ block A ─► block B ─► local 3×3 ─► + noise ─► rescale ] × 4 ─► all passes ─► exit block B
-   │                      same weights every time, plus small adapters
-   ▼
-decoder ─► change over the next 12 or 24 hours
+   ├─ entry block A ─► [ 2 ConvNeXt blocks × 3 on every grid cell ⇄ tokens: block A ─► block B ─► local 3×3 ─► + noise ─► rescale ] × 4
+   │                      same weights every time, plus small adapters                                        │
+   ▼                                                                                                         ▼
+decoder ◄──────────────────────────────────── full-resolution state, and all passes ─► exit block B
+   │
+   └─► change over the next 12 or 24 hours
 ```
 
 One call of the network is one forecast step: 12 hours up to day 3, then 24 hours. A 14-day forecast takes 17 steps.
 
 - **Shared weights.** The entry block prepares the input for the loop, and the exit block reads the results of all passes. They reuse blocks A
   and B, so ten block calls share two sets of weights.
+- **Two states.** The loop refines the tokens and a second state that keeps every grid cell. In every pass, the tokens are added to the full-resolution
+  state, two ConvNeXt blocks run on it three times, and the result goes back to the tokens. Every pass has its own 7×7 filters; the channel
+  mixing is shared. At the same number of parameters this is 6% more accurate than attention alone
+  ([experiments/convnext_loop](experiments/convnext_loop)).
 - **Local 3×3.** A small convolution that lets neighbouring points exchange information. The two blocks look at the whole globe.
 - **Noise inside the loop.** One small module acts at every pass. Its strength depends on the loop depth, the step length and the state of
   the atmosphere. Each step draws three independent fields of one spatial scale, and the loop depth decides how they are mixed.
-- **Training in stages.** Single steps with a random number of loops, then four loops, then forecasts of several days, then the ensemble with
-  a loss made of CRPS, patches and waves. [configs/loocas.yaml](configs/loocas.yaml) has every setting.
+- **Training in stages.** Single steps, then forecasts of several days, then the ensemble with a loss made of CRPS, patches and waves. [configs/loocas.yaml](configs/loocas.yaml) has every setting.
 
-In the code, the input layers are called `stem`, the entry and exit blocks `prelude` and `coda`, the local 3×3 layer `stencil`, and the layer that
-reads all passes `loop_highway`. These names are part of the checkpoints and stay as they are.
+In the code, the input layers are called `stem`, the entry and exit blocks `prelude` and `coda`, the local 3×3 layer `stencil`, the layer that
+reads all passes `loop_highway`, and the ConvNeXt blocks of the full-resolution state `grid_blocks`. These names are part of the checkpoints and stay as they are.
 
 ## Reproduce
 
@@ -141,17 +146,19 @@ Measured GPU-hours on A100 (40 GB), four GPUs in parallel:
 
 | Stage | Updates | GPU-hours |
 |:--|--:|--:|
-| `base`, `base_refine` | 150,000 | 78 |
-| `finetune` | 54,780 | 23 |
-| `rollout`, up to the chosen checkpoint | 5,928 | 19 |
-| `noise_warmup`, `ensemble`, `ensemble_rollout` | 24,000 | 48 |
-| `long_rollout` (deterministic model only) | 1,824 | 9 |
+| `base` | 80,000 | 49 |
+| `finetune` | 54,750 | 32 |
+| `rollout`, stopped early | 5,016 | 23 |
+| `noise_warmup`, `ensemble`, `ensemble_rollout` | 24,000 | 65 |
 
-`checkpoints/loocas-rollout.safetensors` is the model after the first three rows. The ensemble can be trained from it alone:
+`checkpoints/loocas-rollout.safetensors` is the model from which the ensemble was trained. To train only the ensemble,
 add `--init checkpoints/loocas-rollout.safetensors --stages noise_warmup ensemble ensemble_rollout`.
 
 This repository is a cleaned-up version of our research code. Model, losses, schedules and optimiser were checked against the original, but
 the full training has not been repeated with the cleaned-up code. Checkpoint choice is simpler here: one score on 23 variables in every stage.
+
+**The first version.** Until December 2026, Loocas had attention blocks only. The loop study and the noise study use that network. Its weights are in the
+history of this repository, its files still load, and [configs/attention_only.yaml](configs/attention_only.yaml) has its training stages.
 
 ## Limits
 
@@ -164,6 +171,7 @@ Loocas builds on ideas from many projects, named at the top of the files that us
 [Stormer](https://github.com/tung-nd/stormer) (variables, tokens, weights),
 [Huginn](https://arxiv.org/abs/2502.05171) and the [Universal Transformer](https://arxiv.org/abs/1807.03819) (loops),
 [Relaxed Recursive Transformers](https://arxiv.org/abs/2410.20672) (adapters per pass),
+[ConvNeXt](https://arxiv.org/abs/2201.03545) and [Looped ConvNeXt](https://arxiv.org/abs/2612.37755) (convolution blocks, and repeating them),
 [SDL](https://arxiv.org/abs/2512.18815) (noise layers),
 [Sonny](https://arxiv.org/abs/2603.21284), [Otter](https://arxiv.org/abs/2603.05445), [ATLAS](https://arxiv.org/abs/2601.18111),
 [Earth2Studio](https://github.com/NVIDIA/earth2studio), [miniwx](https://github.com/NVlabs/miniwx),

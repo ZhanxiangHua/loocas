@@ -6,13 +6,13 @@ tags: [weather, forecasting, ensemble, looped-transformer, era5]
 # Loocas
 
 Global weather forecasts to 14 days with 9.9 million parameters: 69 variables, 1.4° grid, deterministic and ensemble forecasts.
-Two Transformer blocks are applied four times in every forecast step.
+Two ConvNeXt blocks at full resolution and two Transformer blocks are applied four times in every forecast step.
 
 | File | Use |
 |:--|:--|
 | `checkpoints/loocas-ensemble.safetensors` | ensemble with any number of members |
 | `checkpoints/loocas-deterministic.safetensors` | deterministic forecast |
-| `checkpoints/loocas-rollout.safetensors` | starting point for training the two models above |
+| `checkpoints/loocas-rollout.safetensors` | starting point for training the ensemble |
 
 ```bash
 git clone https://github.com/ZhanxiangHua/loocas && cd loocas

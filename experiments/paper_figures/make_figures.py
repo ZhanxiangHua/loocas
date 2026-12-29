@@ -78,12 +78,12 @@ def turbo_time(name: str) -> float:
 
 # name: (timing file, parameters in millions, score file, marker). Score files: ours, official:<name>, or run:<name> from skill.py
 DETERMINISTIC = {
-    "Loocas (ours)": ("loocas_deterministic", 9.93, OURS_DET, "*"), "Sonny": ("sonny", 23.6, "run:sonny", "o"),
+    "Loocas (ours)": ("loocas_deterministic", 9.92, OURS_DET, "*"), "Sonny": ("sonny", 23.6, "run:sonny", "o"),
     "GraphCast": ("graphcast", 36.7, "official:graphcast", "s"), "Pangu-Weather": ("pangu", 64.0, "official:pangu", "D"),
     "ArchesWeather-Mx4": ("archesweather", 338.6, "official:arches_weather_mx4", "^"), "Stormer": ("stormer", 468.8, "run:stormer", "v"),
     "FuXi": ("fuxi", 3130.0, "official:fuxi", "P")}
 ENSEMBLE = {
-    "Loocas (ours)": ("loocas_ensemble", 9.93, OURS_ENS, "*"), "GenCast": ("gencast", 57.0, "official:gencast", "s"),
+    "Loocas (ours)": ("loocas_ensemble", 9.92, OURS_ENS, "*"), "GenCast": ("gencast", 57.0, "official:gencast", "s"),
     "ArchesWeatherGen": ("archesweathergen", 383.8, "official:arches_weather_gen", "^"), "U-Cast": ("u_cast", 3580.0, "run:u_cast", "o")}
 
 

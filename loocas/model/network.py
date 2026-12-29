@@ -5,15 +5,18 @@ One forecast step:
     state, change, sunlight, orography
       -> stem (full resolution) and 2x2 patches (8,192 tokens)
       -> prelude                                 core block A with its own LoRA
-      -> [ core block A -> core block B -> 3x3 stencil -> + noise -> RMS norm ]  x K = 4
+      -> [ ConvNeXt blocks at full resolution -> core block A -> core block B -> 3x3 stencil -> + noise -> RMS norm ]  x K = 4
       -> loop highway -> coda                    core block B with its own LoRA
       -> decoder (full resolution, + noise)
       -> normalised change over the next 12 or 24 hours
 
+The loop refines two states: the tokens, and features at full resolution (grid_state.py). With `grid_state_channels=0` it has only the
+tokens, as in the first version of Loocas.
+
 Where the ideas come from:
   * tokens per variable group, prediction of the normalised change, step length as a condition: Stormer
     (https://github.com/tung-nd/stormer).
-  * prelude, repeated core and coda, RMS norm after every pass, random number of loops in the first training stage:
+  * prelude, repeated core and coda, RMS norm after every pass, random number of loops (first version only):
     Huginn (Geiping et al. 2025, https://arxiv.org/abs/2502.05171, https://github.com/seal-rg/recurrent-pretraining).
     The first looped Transformer is the Universal Transformer (https://arxiv.org/abs/1807.03819).
   * feeding the input again at every pass: Loopback (https://arxiv.org/abs/2611.07226).
@@ -31,6 +34,7 @@ from torch.utils.checkpoint import checkpoint
 
 from loocas.config import (DYNAMICS_INDEX, DYNAMICS_STATIC_INDEX, GRID_LAT, GRID_LON, NUM_SOLAR, STATIC_VARS, THERMO_INDEX, THERMO_STATIC_INDEX, VARIABLES,
                            WIND_INDEX, ModelConfig)
+from loocas.model.grid_state import ConvBlock, exchange
 from loocas.model.layers import Block, BlockLoRA, LoopHighway, LowRankAdaLN, ModulatedHead, ScalarEmbedder, SphereRoPE, depth_of_pass, depth_weights, init_weight, rms_norm, sincos_2d
 from loocas.model.noise import GridNoise, LoopNoise
 from loocas.model.solar import Sunlight
@@ -50,7 +54,8 @@ class Loocas(nn.Module):
         super().__init__()
         self.config = c = config
         d, self.rows, self.columns = c.width, GRID_LAT // c.patch, GRID_LON // c.patch
-        self.checkpoint_blocks = False                    # recompute the blocks in the backward pass to save memory
+        self.checkpoint_blocks = False                    # recompute the Transformer blocks in the backward pass to save memory
+        self.recompute_grid = False                       # the same for the work at full resolution
         self.dynamics_channels = 2 * len(DYNAMICS_INDEX) + len(DYNAMICS_STATIC_INDEX)                                 # 87
         self.thermo_channels = 2 * len(THERMO_INDEX) + len(THERMO_STATIC_INDEX) + NUM_SOLAR                           # 60
         channels = self.dynamics_channels + self.thermo_channels
@@ -81,7 +86,7 @@ class Loocas(nn.Module):
         self.register_buffer("position", torch.from_numpy(sincos_2d(d, self.rows, self.columns).astype("float32")).unsqueeze(0), persistent=False)
         self.location = nn.Parameter(torch.zeros(1, c.location_channels, self.rows, self.columns))
         self.location_embed = nn.Linear(c.location_channels, d, bias=False)
-        self.step_embedder = ScalarEmbedder(d)
+        self.step_embedder = ScalarEmbedder(d, c.embedder_width)
 
         # Loop
         centers = torch.linspace(0.15, 0.92, c.depth_bases, dtype=torch.float32)
@@ -90,7 +95,7 @@ class Loocas(nn.Module):
         self.core_a, self.core_b = block(), block()
         self.prelude_lora, self.prelude_modulation = BlockLoRA(d, c.ffn_width, c.end_lora_rank), LowRankAdaLN(d, c.modulation_rank, 6 * d)
         self.coda_lora, self.coda_modulation = BlockLoRA(d, c.ffn_width, c.end_lora_rank), LowRankAdaLN(d, c.modulation_rank, 6 * d)
-        self.depth_embedder = ScalarEmbedder(d)
+        self.depth_embedder = ScalarEmbedder(d, c.embedder_width)
         self.depth_condition = nn.Parameter(torch.zeros(c.depth_bases, d))
         self.dynamics_norm, self.dynamics_inject = nn.LayerNorm(2 * d, eps=1e-6), nn.Linear(2 * d, d)
         self.dynamics_gate = nn.Parameter(torch.zeros(c.depth_bases, 1, 1, d))
@@ -100,6 +105,13 @@ class Loocas(nn.Module):
         self.stencil_norm, self.stencil_conv = nn.LayerNorm(d, eps=1e-6), nn.Conv2d(d, d, kernel_size=3, groups=d)
         self.stencil_gate = nn.Parameter(torch.zeros(c.depth_bases, d, 1, 1))
         self.loop_highway = LoopHighway(d, centers)
+
+        # The loop's second state, at full resolution
+        g = c.grid_state_channels
+        if g:
+            self.grid_in, self.grid_out = nn.Linear(c.grid_channels, g), nn.Linear(g, c.grid_channels)
+            self.up, self.down = nn.Linear(d, c.patch * c.patch * g), nn.Linear(c.patch * c.patch * g, d)
+            self.grid_blocks = nn.ModuleList(ConvBlock(g, d, c.loops) for _ in range(c.grid_state_blocks))
 
         # Decoder: a coarse path (2x2 values per token) plus a full-resolution path with the stem as skip connection
         self.coarse_head = ModulatedHead(d, c.patch * c.patch * NUM_VARS, c.modulation_rank)
@@ -135,7 +147,12 @@ class Loocas(nn.Module):
             self.stencil_gate.fill_(0.08)
             self.thermo_gate.copy_(torch.linspace(0.02, 0.20, len(self.thermo_gate)).view(-1, 1, 1, 1))
             self.coda_thermo_gate.fill_(0.15)
-        for layer in (self.stencil_conv, self.coarse_head.linear, self.decoder_out.conv):    # zero output at the start
+        silent = [self.stencil_conv, self.coarse_head.linear, self.decoder_out.conv]
+        if self.config.grid_state_channels:               # at the start, the second state has no influence on the rest
+            silent += [self.grid_out, self.down]
+            for block in self.grid_blocks:
+                block.reset()
+        for layer in silent:                              # zero output at the start
             nn.init.zeros_(layer.weight)
             nn.init.zeros_(layer.bias)
         self.loop_noise.reset()
@@ -159,6 +176,11 @@ class Loocas(nn.Module):
         if self.checkpoint_blocks and self.training and torch.is_grad_enabled():
             return checkpoint(f, *args, use_reentrant=False)
         return f(*args)
+
+    def _grid_pass(self, r: int, z: torch.Tensor, grid: torch.Tensor, condition: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """The work at full resolution at the beginning of pass r. Returns both states."""
+        assert r < self.config.loops, "every pass has its own filters"
+        return exchange(grid, z, self.up, self.down, self.grid_blocks, self.config.grid_state_repeats, condition, r)
 
     def _encode(self, state: torch.Tensor, change: torch.Tensor, step_hours: torch.Tensor, t_hours: torch.Tensor) -> Tuple[torch.Tensor, ...]:
         """Inputs -> full-resolution features, sunlight, tokens, conditioning vector and what the loop is fed at every pass."""
@@ -213,8 +235,10 @@ class Loocas(nn.Module):
         x = x.reshape(b, self.rows, self.columns, p, p, NUM_VARS)
         return torch.einsum("bhwpqc->bchpwq", x).reshape(b, NUM_VARS, GRID_LAT, GRID_LON)
 
-    def _decode(self, x: torch.Tensor, condition: torch.Tensor, features: torch.Tensor, sunlight: torch.Tensor) -> torch.Tensor:
-        """Tokens and full-resolution features -> normalised change of all variables."""
+    def _decode(self, x: torch.Tensor, condition: torch.Tensor, features: torch.Tensor, sunlight: torch.Tensor, grid: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """Tokens and full-resolution features -> normalised change of all variables. `grid`: the second state after the loop."""
+        if grid is not None:
+            features = features + self.grid_out(grid).permute(0, 3, 1, 2)
         coarse = self._unpatch(self.coarse_head(x, condition))
         up = upsample_2x(self.decoder_head(x, condition).transpose(1, 2).reshape(x.shape[0], self.config.decoder_channels, self.rows, self.columns))
         h = F.gelu(self.decoder_norm(self.decoder_fuse(torch.cat([up, features, sunlight], dim=1))))
@@ -228,7 +252,7 @@ class Loocas(nn.Module):
         change     (B, 69, H, W) normalised change over the previous `step_hours`
         step_hours (B,) 12 or 24
         t_hours    (B,) time of `state` in hours since 1970-01-01 00 UTC
-        loops      number of loop passes; default 4
+        loops      number of loop passes; default 4, and at most 4 with a full-resolution state
         members    0 = no noise. M > 0 = the batch holds M members of B / M starts (all first members first), with noise
         paired     members 2k and 2k + 1 get opposite noise (used in training only)
         grad_loops train only through the last `grad_loops` passes
@@ -247,9 +271,14 @@ class Loocas(nn.Module):
             noise = self.loop_noise.draw(members, state.shape[0] // members, paired, generator, start.dtype)
 
         z, first, passes, depths = start, None, [], []
+        grid = rms_norm(self.grid_in(features.permute(0, 2, 3, 1))) if self.config.grid_state_channels else None
         first_trained = max(0, loops - grad_loops) if training and grad_loops else 0
         for r in range(loops):                            # the loop: the same two blocks, K times
             with torch.set_grad_enabled(torch.is_grad_enabled() and r >= first_trained):
+                if grid is not None and self.recompute_grid and torch.is_grad_enabled():
+                    grid, z = checkpoint(self._grid_pass, r, z, grid, condition, use_reentrant=False)
+                elif grid is not None:
+                    grid, z = self._grid_pass(r, z, grid, condition)
                 z, first = self._loop_pass(r, z, condition, inject_dynamics, inject_thermo, first, step_days, noise)
             if r < first_trained and torch.is_autocast_enabled(z.device.type):
                 torch.clear_autocast_cache()              # do not reuse weights that were cast without gradients
@@ -261,7 +290,7 @@ class Loocas(nn.Module):
         out = self._recompute(lambda x_, c_: self.core_b.end_pass(x_, c_, self.rope, self.coda_lora, self.coda_modulation), h, condition)
         if members and self.grid_noise.strength:
             features = self.grid_noise(features, step_days, *self.grid_noise.draw(members, state.shape[0] // members, paired, generator, features.dtype))
-        prediction = self._decode(out, condition, features, sunlight)
+        prediction = self._decode(out, condition, features, sunlight, grid)
         if auxiliary:
             middle = first_trained + max(0, (loops - first_trained) // 2 - 1)
             return prediction, self._unpatch(self.coarse_head(passes[middle], condition))

@@ -1,13 +1,15 @@
 # All training stages of the released models, for 4 GPUs with 40 GB each.
 #
-#   base -> base_refine -> finetune -> rollout -+-> long_rollout                                          = Loocas (deterministic)
-#                                               +-> noise_warmup -> ensemble -> ensemble_rollout          = Loocas-ENS
+#   base -> finetune -> rollout                                          = Loocas (deterministic)
+#                          +-> noise_warmup -> ensemble -> ensemble_rollout  = Loocas-ENS
+#
+# The first version of Loocas, with attention blocks only, has its own file, attention_only.yaml.
 #
 # Run a stage:      torchrun --standalone --nproc_per_node=4 -m loocas.training.train --stages rollout ...
 # Change a setting: --set rollout.lr=3e-5 rollout.batch=2
 #
-# type        one_step          one 12 h or 24 h step, random number of loops         (loss: OneStepLoss)
-#             fine_tune         one 12 h or 24 h step, four loops                     (loss: RelativeRMSE)
+# type        one_step          one 12 h or 24 h step                                 (loss: OneStepLoss)
+#             fine_tune         one 12 h or 24 h step                                 (loss: RelativeRMSE)
 #             rollout           forecasts of several days                             (loss: RelativeRMSE + spectral * Sharpness)
 #             ensemble          one step with four members                            (loss: EnsembleLoss)
 #             ensemble_rollout  forecasts of several days with four members           (loss: EnsembleLoss)
@@ -19,36 +21,36 @@
 # ema         decay of the averaged weights that are validated and saved; 0 = no averaging
 # clip        limit of the gradient norm
 # steps_12h   share of batches with a 12 h step (the others take 24 h)
+# middle      temperature and wind at 500 hPa count twice as much, taken from the levels 925 and 1000 hPa
+# lead_weights  weight of every lead time (hours); without it, full days count 1 and half days less
+# recompute   what is computed again in the backward pass to save memory: grid (full-resolution work), blocks (Transformer blocks)
+# keep_last   forecast steps whose activations stay in memory; the others are computed again
 # validate    number of updates between validations on 2019; 0 = none, the last weights are kept
 
-base:
-  {type: one_step, from: null, steps: 100000, batch: 4, lr: 5.0e-4, final_lr: 1.0e-5, warmup: 1500, decay: 0.35, ema: 0.9995, clip: 1.0,
+base:                   # 44 epochs
+  {type: one_step, from: null, steps: 80000, batch: 4, lr: 5.0e-4, final_lr: 1.0e-5, warmup: 1500, decay: 0.35, ema: 0.9995, clip: 1.0,
    steps_12h: 0.7, auxiliary: [0.15, 0.05], validate: 2500}
 
-base_refine:            # a second, shorter cycle that starts from the end of the first
-  {type: one_step, from: base, steps: 50000, batch: 4, start_lr: 1.0e-5, lr: 8.0e-5, final_lr: 3.0e-6, warmup: 1500, decay: 1.0, ema: 0.9995,
-   clip: 1.0, steps_12h: 0.7, auxiliary: [0.05, 0.05], validate: 2500}
-
 finetune:               # 30 epochs
-  {type: fine_tune, from: base_refine, steps: 54750, batch: 4, lr: 1.5e-4, final_lr: 3.0e-6, warmup: 1500, decay: 0.4, ema: 0.9995, clip: 10.0,
-   steps_12h: 0.7, validate: 2500}
+  {type: fine_tune, from: base, steps: 54750, batch: 4, lr: 1.5e-4, final_lr: 3.0e-6, warmup: 1500, decay: 0.4, ema: 0.9995, clip: 10.0,
+   steps_12h: 0.7, middle: true, validate: 2500}
 
-rollout:                # 10 epochs: 3-day forecasts for the first 30%, then 6-day ones. Every validated model is kept.
+# 3-day forecasts up to update 3,648, then 6-day ones. Every validated model is kept. The longer this stage runs, the lower the RMSE and the
+# smoother the forecast, so we stopped it early: the deterministic model is update 4,104, and the ensemble starts from update 3,876
+# (--init rollout_all/003876.safetensors --stages noise_warmup ensemble ensemble_rollout).
+rollout:
   {type: rollout, from: finetune, steps: 18240, batch: 4, lr: 4.0e-5, final_lr: 2.0e-6, warmup: 500, decay: 0.5, ema: 0.9995, clip: 10.0,
-   days: 6, short_days: 3, short_share: 0.3, spectral: 0.3, validate: 456, keep_all: true}
-
-long_rollout:           # 1 epoch: 40% of updates on days 0-6, 60% on a window of 8 steps that ends on day 7, 8, 9 or 10
-  {type: rollout, from: rollout, steps: 1820, batch: 4, lr: 3.0e-5, final_lr: 1.0e-6, warmup: 50, decay: 0.6, ema: 0.998, clip: 10.0,
-   days: 10, window: 8, anchor_steps: 9, anchor_share: 0.4, spectral: 0.3, power_floor: 0.3, validate: 114, keep_all: true}
+   days: 6, short_days: 3, short_share: 0.2, spectral: 0.3, middle: true, keep_last: 1, validate: 228, keep_all: true,
+   lead_weights: {12: 1.5, 24: 3.0, 36: 0.75, 48: 1.5, 60: 0.5, 72: 1.0, 96: 0.75, 120: 0.75, 144: 0.75}}
 
 noise_warmup:           # only the noise layers are trained
-  {type: ensemble, from: rollout, noise_only: true, steps: 1000, batch: 2, lr: 1.0e-3, final_lr: 2.0e-4, warmup: 50, decay: 1.0, shape: cosine,
-   ema: 0, clip: 1.0, steps_12h: 0.6, spectral: 0.5, validate: 0}
+  {type: ensemble, from: rollout, noise_only: true, recompute: [grid], steps: 1000, batch: 2, lr: 1.0e-3, final_lr: 2.0e-4, warmup: 50, decay: 1.0,
+   shape: cosine, ema: 0, clip: 1.0, steps_12h: 0.6, spectral: 0.5, validate: 0}
 
 ensemble:               # 4 epochs, all weights
-  {type: ensemble, from: noise_warmup, steps: 15000, batch: 2, lr: 1.2e-4, final_lr: 6.0e-6, warmup: 500, decay: 0.47368, ema: 0.9995, clip: 1.0,
-   steps_12h: 0.6, spectral: 0.5, validate: 1000}
+  {type: ensemble, from: noise_warmup, recompute: [grid], steps: 15000, batch: 2, lr: 1.2e-4, final_lr: 6.0e-6, warmup: 500, decay: 0.47368, ema: 0.9995,
+   clip: 1.0, steps_12h: 0.6, spectral: 0.5, validate: 1000}
 
 ensemble_rollout:       # 1 epoch: forecasts grow from 2 to 5 days during the first 600 updates
   {type: ensemble_rollout, from: ensemble, steps: 8000, batch: 1, lr: 6.0e-5, final_lr: 3.0e-5, warmup: 300, decay: 1.0, ema: 0.999, clip: 10.0,
-   days: 5, ramp: 600, spectral: 0.5, validate: 1000}
+   days: 5, ramp: 600, spectral: 0.5, keep_last: 1, validate: 1000}

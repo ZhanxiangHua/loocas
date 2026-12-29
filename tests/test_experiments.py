@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from loocas.config import ModelConfig
+from loocas.config import ATTENTION_ONLY, ModelConfig
 from loocas.data.stats import KEYS, Normalizer
 from loocas.model.checkpoint import save_model
 from loocas.model.network import Loocas
@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "experiments/noise_ablation"))
 import variants  # noqa: E402
 
 T0 = torch.tensor([438288.0], dtype=torch.float64)
-COMMANDS = ["loop_ablation/train.py", "loop_ablation/evaluate.py", "noise_ablation/train.py", "noise_ablation/evaluate.py", "heatwave/run.py", "cyclones/run.py",
+COMMANDS = ["loop_ablation/train.py", "loop_ablation/evaluate.py", "convnext_loop/train.py", "convnext_loop/evaluate.py", "convnext_loop/precision_check.py", "convnext_loop/compare_days.py", "noise_ablation/train.py", "noise_ablation/evaluate.py", "heatwave/run.py", "cyclones/run.py",
             "other_eval/timing.py", "other_eval/skill.py", "other_eval/skill_inputs.py", "paper_figures/make_figures.py", "paper_figures/make_design.py",
             "paper_figures/design_data.py", "paper_figures/appendix.py", "paper_figures/appendix_data.py", "paper_figures/maps_data.py", "engine_speed/run.py"]
 
@@ -57,13 +57,41 @@ class TestCycloneTracker(unittest.TestCase):
         self.assertTrue(np.isnan(run.track(np.full_like(fields, 101200.0), 20.0, 356.0)).all())
 
 
+class TestConvolutionLoop(unittest.TestCase):
+    """The networks of experiments/convnext_loop."""
+
+    def test_variants(self):
+        """Size, first prediction, a gradient for every weight, and the same gradient when the full-resolution work is recomputed."""
+        sys.path.insert(0, str(ROOT / "experiments/convnext_loop"))
+        import network
+        sys.path.pop(0)
+        x = torch.randn(1, 69, 128, 256)
+        inputs = x, 0.1 * x, torch.tensor([24.0]), T0
+        for variant, size in (("loocas", 9_928_019), ("B", 9_295_945), ("AC", 9_919_507), ("ABC", 9_835_273)):
+            with self.subTest(variant):
+                self.assertEqual(sum(p.numel() for p in network.build(variant).parameters()), size)
+                torch.manual_seed(0)
+                model = network.build(variant, width=64, heads=2, ffn_width=64, loops=2, grid_channels=16, decoder_channels=16).train()
+                with torch.no_grad():
+                    self.assertEqual(float(model(*inputs).abs().max()), 0.0)
+                    for p in model.parameters():  # weights behind a layer that starts at zero would have no gradient
+                        p.add_(0.01 * torch.randn_like(p))
+                parameters, gradients = [p for n, p in model.named_parameters() if "noise" not in n], []
+                for model.recompute_grid in (False, True):
+                    gradients.append(torch.autograd.grad(model(*inputs).square().mean(), parameters))
+                for a, b in zip(*gradients, strict=True):  # every weight
+                    self.assertGreater(float(a.abs().max()), 0.0)
+                    self.assertTrue(torch.allclose(a, b, rtol=1e-4, atol=1e-7))
+
+
 class TestNoiseVariants(unittest.TestCase):
     """The variants of the noise ablation are what their names say."""
 
     def make(self, variant: str) -> Loocas:
-        """A small untrained network whose noise layers are switched on."""
+        """A small untrained network of the kind used in this study (attention blocks only), with its noise layers switched on."""
         torch.manual_seed(0)
-        model = variants.apply(Loocas(ModelConfig(width=64, heads=2, ffn_width=128, loops=2, grid_channels=16, decoder_channels=16)), variant)
+        size = {**ATTENTION_ONLY, "width": 64, "heads": 2, "ffn_width": 128, "loops": 2, "grid_channels": 16, "decoder_channels": 16}
+        model = variants.apply(Loocas(ModelConfig(**size)), variant)
         with torch.no_grad():
             model.loop_noise.depth_gain.fill_(1.0)
             model.grid_noise.gain.fill_(1.0)

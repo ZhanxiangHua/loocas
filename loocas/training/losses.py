@@ -50,10 +50,14 @@ def stormer_weights() -> np.ndarray:
     return w / w.mean()
 
 
-def importance_weights() -> np.ndarray:
+MIDDLE = [f"{v}_500" for v in ("temperature", "u_component_of_wind", "v_component_of_wind")]
+
+
+def importance_weights(middle: bool = False) -> np.ndarray:
     """(69,) weights for the deterministic fine-tuning: what trailed IFS-HRES after the base stage counts more.
 
-    Upper air: group weight times pressure / 1000 hPa, doubled for wind and temperature at 400-600 hPa.
+    Upper air: group weight times pressure / 1000 hPa, doubled for wind and temperature at 400-600 hPa. With `middle`, MIDDLE counts twice
+    as much again, and the levels 925 and 1000 hPa give up this weight in equal proportion.
     """
     group = {"geopotential": 3.0, "u_component_of_wind": 1.5, "v_component_of_wind": 1.5, "temperature": 1.0, "specific_humidity": 1.0}
     surface = {"mean_sea_level_pressure": 3.0, "10m_u_component_of_wind": 1.25, "10m_v_component_of_wind": 1.25, "2m_temperature": 1.0}
@@ -66,6 +70,11 @@ def importance_weights() -> np.ndarray:
             w[i] = group[var] * float(level) / 1000.0
             if level in ("400", "500", "600") and var not in ("geopotential", "specific_humidity"):
                 w[i] *= 2.0
+    if middle:
+        chosen, low = np.isin(VARIABLES, MIDDLE), np.array([v.endswith(("_925", "_1000")) for v in VARIABLES])
+        extra = w[chosen].sum()
+        w[chosen] *= 2
+        w[low] *= 1 - extra / w[low].sum()
     return w
 
 
@@ -129,9 +138,9 @@ class RelativeRMSE:
     It is 1 at the start of a stage. A 1% gain counts the same at day 1 and at day 5.
     """
 
-    def __init__(self, device: torch.device | str) -> None:
-        """Uses `importance_weights`."""
-        self.w = torch.tensor(np.append(importance_weights(), SPEED_WEIGHTS), dtype=torch.float32, device=device)
+    def __init__(self, device: torch.device | str, middle: bool = False) -> None:
+        """`middle`: see `importance_weights`."""
+        self.w = torch.tensor(np.append(importance_weights(middle), SPEED_WEIGHTS), dtype=torch.float32, device=device)
         self.w_lat = latitude_weights(device).view(1, 1, -1, 1)
 
     def __call__(self, prediction: torch.Tensor, target: torch.Tensor, reference: torch.Tensor) -> torch.Tensor:

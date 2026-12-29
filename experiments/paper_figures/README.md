@@ -12,7 +12,7 @@ uv run --with matplotlib python experiments/paper_figures/make_figures.py scorec
 | `frontier.pdf`, `speed_rows.tex` | `--timing-dir`, `--skill-dir`, `--ref-dir` | [`other_eval/`](../other_eval), `loocas download reference` |
 | `scorecard.pdf`, `ssr.pdf` | `--ref-dir`; our own scores are in `scores/` | `loocas download reference` |
 | `loop.pdf`, `loop_rows.tex` | `--loop-dir` | [`loop_ablation/run_all.sh`](../loop_ablation) |
-| `passes.pdf` | `base_full` and `after_k4` in `--loop-dir` | `loop_ablation/evaluate.py`, see its README |
+| `passes.pdf` (first version of Loocas) | `base_full` and `after_k4` in `--loop-dir` | `loop_ablation/evaluate.py`, see its README |
 | `heatwave.pdf` | `--heatwave-dir` | [`heatwave/`](../heatwave) |
 | `cyclones.pdf`, `cyclone_rows.tex` | `--cyclone-dir` | [`cyclones/`](../cyclones) |
 | `design.pdf` | one forecast by the ensemble model | `design_data.py`, then `make_design.py` |
@@ -21,6 +21,8 @@ uv run --with matplotlib python experiments/paper_figures/make_figures.py scorec
 python experiments/paper_figures/design_data.py checkpoints/loocas-ensemble.safetensors data/era5 runs/figures/design_data.npz    # GPU, ERA5 of 2021
 uv run --with matplotlib python experiments/paper_figures/make_design.py runs/figures/design_data.npz figures/design.pdf
 ```
+
+`model_numbers.py CHECKPOINT` prints the parameters by part and how much every pass changes the shared weights (CPU).
 
 `appendix.py` draws the figures and tables of the appendix. It needs the same files and the folder `--more-dir`:
 
@@ -35,8 +37,6 @@ uv run --with matplotlib python experiments/paper_figures/make_design.py runs/fi
 python experiments/paper_figures/maps_data.py checkpoints data/era5 runs/appendix/maps_data.npz
 uv run --with matplotlib python experiments/paper_figures/appendix.py --out figures --more-dir runs/appendix
 ```
-
-The files behind the paper come from the evaluation with our development code, which stores the same quantities.
 
 The maps need the coastlines of Natural Earth (`ne_50m_coastline.shp`) where cartopy keeps them; the error message says where to get them.
 The table of the noise ablation is printed by [`noise_ablation/evaluate.py`](../noise_ablation).

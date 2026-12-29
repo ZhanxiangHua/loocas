@@ -21,7 +21,7 @@ import torch
 import torch.distributed as dist
 from safetensors import safe_open
 
-from loocas.config import VALIDATION_YEAR, ModelConfig, steps_to
+from loocas.config import VALIDATION_YEAR, saved_config, steps_to
 from loocas.data.datasets import RolloutWindows, spread_starts
 from loocas.data.stats import Normalizer
 from loocas.data.store import ERA5Store
@@ -36,10 +36,10 @@ def load(run: Path, device: torch.device):
         return *load_model(run, device), False
     about = json.loads((run / "run.json").read_text())
     with safe_open(str(run / "base.safetensors"), framework="pt") as f:
-        config = {k: tuple(v) if isinstance(v, list) else v for k, v in json.loads(f.metadata()["config"]).items()}
+        config = saved_config(json.loads(f.metadata()["config"]))
         tensors = {k: f.get_tensor(k) for k in f.keys()}
     norm = Normalizer({k.removeprefix("stats."): v for k, v in tensors.items() if k.startswith("stats.")})
-    model = Network(ModelConfig(**config), about["flat"])
+    model = Network(config, about["flat"])
     model.load_state_dict({k: v for k, v in tensors.items() if not k.startswith("stats.")})
     model.set_normalization(norm.arrays["state_mean"], norm.arrays["state_std"])
     return model.to(device).eval(), norm.to(device), about["flat"]

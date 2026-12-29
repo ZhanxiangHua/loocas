@@ -6,6 +6,8 @@ What makes it faster than the plain model:
   * Constant inputs (orography, land-sea mask, location) are turned into fixed offsets, and sunlight is computed once for all members.
   * Small operations are joined into a few GPU kernels (kernels.py), and attention has a kernel for each GPU generation (attention.py).
   * Images keep their channels last, so nothing is transposed between convolutions.
+  * In the full-resolution state, the 7x7 filters and their LayerNorm are one kernel, and the wide layer of the channel mixing never leaves
+    the registers of the GPU.
   * A step is recorded once as a CUDA graph and then replayed without Python overhead.
 
 The noise comes from the noise layers of the model itself. With the same seed and the same batch of members, the turbo engine and the
@@ -132,7 +134,49 @@ class FastStep(Constants):
         self.keep("gate_down_b", noise.gate_down.bias)
         self.keep("gate_up_w", pad_to(noise.gate_up.weight.T, full, 1), dtype)
         self.keep("gate_up_b", noise.gate_up.bias)
+        self._bake_grid(model, condition)
         self._bake_decoder(model, condition, days)
+
+    def _bake_grid(self, model: Loocas, condition: torch.Tensor) -> None:
+        """The full-resolution state. Shift, scale and gate are merged into the two mixing layers of every block."""
+        self.grid_passes, self.repeats = nn.ModuleList(), model.config.grid_state_repeats
+        if not model.config.grid_state_channels:
+            return
+        # tokens hold the 4 pixels of a patch one after the other, each with all channels; in the plain model, the channels come first
+        order = torch.arange(model.up.out_features, device=condition.device).view(-1, 4).T.flatten()
+        self.keep("up_w", model.up.weight[order], self.dtype)
+        self.keep("up_b", model.up.bias[order], self.dtype)
+        self.keep("down_w", model.down.weight[:, order], self.dtype)
+        self.keep("down_b", model.down.bias, self.dtype)
+        for name, layer in (("grid_in", model.grid_in), ("grid_out", model.grid_out)):
+            self.keep(name + "_w", layer.weight, self.dtype)
+            self.keep(name + "_b", layer.bias, self.dtype)
+        for r in range(LOOPS):  # every pass has its own filters
+            blocks = nn.ModuleList()
+            for block in model.grid_blocks:
+                shift, scale, gate = block.modulation(condition)[0].chunk(3)
+                w1, b1 = merge_modulation(block.mix_in.weight, block.mix_in.bias, shift, scale)
+                gate = block.gate + gate
+                out = Constants(filters=block.kernels[r].flatten(1).T, b1=b1, b2=block.mix_out.bias * gate)
+                out.keep("w1", w1.T, self.dtype)
+                out.keep("w2", block.mix_out.weight * gate[:, None], self.dtype)
+                blocks.append(out)
+            self.grid_passes.append(blocks)
+
+    def _grid_pass(self, z: torch.Tensor, grid: torch.Tensor, blocks: nn.ModuleList) -> Tuple[torch.Tensor, torch.Tensor]:
+        """`Loocas._grid_pass` of the plain model: (state at full resolution, tokens)."""
+        grid = K.grid_enter(grid, F.linear(z.to(self.dtype), self.up_w, self.up_b))
+        low = grid.to(self.dtype)
+        for _ in range(self.repeats):
+            for w in blocks:  # the same blocks in every repeat
+                low = K.filter_norm(low, w.filters, self.dtype)
+                if self.backend == "volta":  # Triton cannot use the matrix units of the V100, but PyTorch can
+                    grid = grid + F.linear(F.gelu(F.linear(low, w.w1.T, w.b1.to(self.dtype))), w.w2, w.b2.to(self.dtype)).float()
+                    low = grid.to(self.dtype)
+                else:
+                    grid, low = K.mix_channels(grid, low, w.w1, w.b1, w.w2, w.b2)
+        grid, tokens = K.grid_leave(grid, self.dtype)
+        return grid, z + F.linear(tokens, self.down_w, self.down_b).float()
 
     def _bake_inputs(self, model: Loocas, norm: Normalizer, step_hours: int) -> None:
         """Normalisation, stem and patch embedding. Channels: dynamics (state, change, static), then thermodynamics (state, change, static, sunlight)."""
@@ -298,7 +342,11 @@ class FastStep(Constants):
 
         start, _ = self._block(x, F.layer_norm(x, (d,), eps=1e-6).to(self.dtype), None, self.prelude, "a", None, "loop")
         z, first_a, first_b, states = start, None, None, []
-        for a, b_, p in zip(self.pass_a, self.pass_b, self.passes):  # the loop: the same two blocks, four times
+        if len(self.grid_passes):
+            grid = F.rms_norm(F.linear(features.to(self.dtype), self.grid_in_w, self.grid_in_b).float(), (self.grid_in_w.shape[0],), eps=1e-6)
+        for r, (a, b_, p) in enumerate(zip(self.pass_a, self.pass_b, self.passes)):  # the loop: the same two blocks, four times
+            if len(self.grid_passes):
+                grid, z = self._grid_pass(z, grid, self.grid_passes[r])
             h, h_norm, gates = K.inject_norm_gate(z, inject, thermo, p.dynamics_gate, p.thermo_gate, a.token_gate_w, a.token_gate_b, self.dtype)
             (h, h_norm, gates), first_a = self._block(h, h_norm, gates, a, "a", first_a, "block", (b_.token_gate_w, b_.token_gate_b))
             (h, h_norm), first_b = self._block(h, h_norm, gates, b_, "b", first_b, "stencil", (self.stencil_norm_w, self.stencil_norm_b))
@@ -317,6 +365,8 @@ class FastStep(Constants):
         if noisy:
             gate = F.linear(F.silu(F.linear(features.to(self.dtype), self.grid_down_w, self.grid_down_b)), self.grid_up_w, self.grid_up_b).float()
             features = features + F.linear(grid_fields, self.grid_noise_w).float() * (grid_style * self.grid_noise_gain)[:, None, None, :] * (1.0 + torch.tanh(gate))
+        if len(self.grid_passes):
+            features = features + F.linear(grid.to(self.dtype), self.grid_out_w, self.grid_out_b).float()
         heads = F.linear(x, self.head_w, self.head_b)
         padded = K.upsample_concat_pad(heads, features, self.fine_offset, self.decoder_channels, self.dtype)
         skip, padded = K.group_norm_gelu_pad(self._conv(padded, "fuse"), self.fuse_gn_w, self.fuse_gn_b, fuse_bias, None, None, self.dtype, True, True)

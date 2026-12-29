@@ -24,7 +24,7 @@ import torch.distributed as dist
 import yaml
 from torch.utils.data import DataLoader
 
-from loocas.config import STEPS, TRAIN_YEARS, VALIDATION_YEAR, VARIABLES, steps_to
+from loocas.config import STEPS, TRAIN_YEARS, VALIDATION_YEAR, VARIABLES, ModelConfig, steps_to
 from loocas.data.datasets import OneStepPairs, RolloutWindows, ShuffledStarts, StepLengthBatches, spread_starts
 from loocas.data.stats import Normalizer
 from loocas.data.store import ERA5Store
@@ -33,6 +33,7 @@ from loocas.model.network import Loocas, count_parameters
 from loocas.rollout import rollout
 from loocas.training.losses import WAVE_MAX, EnsembleLoss, OneStepLoss, RelativeRMSE, Sharpness, ensemble_weights, waves
 from loocas.training.optim import AverageWeights, Optimizer, learning_rate
+from loocas.training.precision import compile_blocks, train_in_float32
 from loocas.training.validate import forecast_scores, relative_to_ifs, windows
 
 MEMBERS = 4  # training members: two pairs with opposite noise
@@ -43,7 +44,7 @@ def random_loops(seed: int, step: int) -> int:
     """Number of loops for one update of the base stage: 2 to 10, about 5 to 6 on average, equal on all GPUs.
 
     Poisson with a log-normal rate, as in Huginn (https://arxiv.org/abs/2502.05171). It teaches the loop to refine the state step
-    by step. All later stages and all forecasts use four loops.
+    by step. Only for `loops: random`, as in the first version of Loocas; a network with a full-resolution state always uses four.
     """
     rng = np.random.default_rng([seed, step])
     rate = math.exp(rng.normal(math.log(5.0) - 0.5 * 0.42 ** 2, 0.42))
@@ -84,13 +85,26 @@ class Trainer:
         self.usual: Optional[torch.Tensor] = None
         torch.manual_seed(a.seed)
         if a.init:
-            self.model, self.norm = load_model(a.init, self.device)
+            self.load(a.init)
         else:
             self.norm = Normalizer.from_file(a.data_dir / "stats.npz", self.device)
-            self.model = Loocas()
+            self.model = Loocas(ModelConfig(**getattr(a, "network", {})))
             self.model.static_fields.copy_(torch.from_numpy(np.load(a.data_dir / "static.npy"))[None])
             self.model.set_normalization(self.norm.arrays["state_mean"], self.norm.arrays["state_std"])
             self.model.to(self.device)
+            self.speed_up()
+
+    def load(self, path: Path) -> None:
+        """Continue with the model of a file."""
+        self.model, self.norm = load_model(path, self.device)
+        self.speed_up()
+
+    def speed_up(self) -> None:
+        """Set the precision of training, and compile the blocks."""
+        if self.device.type == "cuda" and getattr(self.a, "precision", "bf16") == "mixed":
+            train_in_float32(self.model)
+        if self.device.type == "cuda" and getattr(self.a, "compile", False):
+            compile_blocks(self.model)
 
     def log(self, text: str) -> None:
         """Print once, not once per GPU."""
@@ -172,8 +186,8 @@ class Trainer:
             dt = int(last[0])
             x, previous, target, next_state = self.one_step(frames, dt)
             hours = torch.full((len(x),), float(dt), device=self.device)
-        if c["type"] == "one_step":  # random number of loops; the middle of the loop is trained too (idea: Ouro)
-            loops = random_loops(self.a.seed + 101, step)
+        if c["type"] == "one_step":  # the middle of the loop is trained too (idea: Ouro)
+            loops = random_loops(self.a.seed + 101, step) if c.get("loops") == "random" else self.model.config.loops
             with self.autocast():
                 prediction, middle = self.model(x, previous, hours, t0, loops=loops, grad_loops=6, auxiliary=True)
             first, final = c["auxiliary"]
@@ -195,13 +209,15 @@ class Trainer:
         return self.rollout_loss(c, step, windows(frames), t0)
 
     def rollout_loss(self, c: dict, step: int, truth: Dict[int, torch.Tensor], t0: torch.Tensor) -> Tuple[torch.Tensor, Dict[str, float]]:
-        """Weighted mean of the loss over the trained lead times. Full days weigh 1, the half days in between less."""
+        """Weighted mean of the loss over the trained lead times: `lead_weights` of the stage, or 1 for full days and less for the half days in between."""
         plan, first = rollout_plan(c, step, self.a.seed)
         ensemble = c["type"] == "ensemble_rollout"
         weight = {lead: 1.0 if lead % 24 == 0 else (0.15 if ensemble else 0.5) for _, lead in plan[first:]}
+        if "lead_weights" in c:
+            weight = {lead: c["lead_weights"][lead] for lead in weight}
         total, everything = torch.zeros((), device=self.device), sum(weight.values())
         # one forecast step after the other; add the loss of the trained lead times
-        for lead, state, x in rollout(self.model, self.norm, truth, t0, plan, MEMBERS if ensemble else 0, paired=ensemble, grad_from=first, keep_last=2):
+        for lead, state, x in rollout(self.model, self.norm, truth, t0, plan, MEMBERS if ensemble else 0, paired=ensemble, grad_from=first, keep_last=c.get("keep_last", 2)):
             if lead not in weight:
                 continue
             y, share = truth[lead], weight[lead] / everything
@@ -244,7 +260,8 @@ class Trainer:
             p.requires_grad_(ensemble if id(p) in noise else not c.get("noise_only", False))
         if not ensemble:
             self.model.coarse_head.requires_grad_(True)
-        self.model.checkpoint_blocks = bool(c.get("noise_only"))
+        self.model.checkpoint_blocks = "blocks" in c.get("recompute", ())
+        self.model.recompute_grid = "grid" in c.get("recompute", ())
         self.ref = self.reference(c) if c["type"] not in ("one_step", "ensemble") else {}
         if c["type"] == "one_step":
             self.criterion = OneStepLoss(self.device)
@@ -252,7 +269,7 @@ class Trainer:
             self.criterion = EnsembleLoss(self.usual_amplitude(), c["spectral"])
             self.weights = torch.tensor(ensemble_weights(rollout=c["type"] == "ensemble_rollout"), dtype=torch.float32, device=self.device)
         else:
-            self.criterion = RelativeRMSE(self.device)
+            self.criterion = RelativeRMSE(self.device, c.get("middle", False))
             self.sharpness = Sharpness(self.usual_amplitude()) if "spectral" in c else None
 
     def train(self, name: str) -> bool:
@@ -263,7 +280,7 @@ class Trainer:
             return True
         source = self.out / f"{c['from']}.safetensors"
         if source.exists():
-            self.model, self.norm = load_model(source, self.device)
+            self.load(source)
         elif c["from"] and not self.a.init:
             raise FileNotFoundError(f"stage {name} needs {source}, or a model given with --init")
         self.prepare(c)
@@ -378,12 +395,16 @@ def main() -> None:
     p.add_argument("--init", type=Path, help="model that starts the first stage of this run")
     p.add_argument("--set", nargs="*", default=[], metavar="STAGE.SETTING=VALUE")
     p.add_argument("--hours", type=float, default=1e9, help="stop and save after this time, for batch systems with a time limit")
+    p.add_argument("--precision", choices=("mixed", "bf16"), default="mixed", help="mixed: float32 with attention and convolution blocks in bfloat16, see precision.py")
+    p.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True, help="torch.compile for the blocks")
     p.add_argument("--workers", type=int, default=4, help="data loading processes per GPU")
     p.add_argument("--train-years", type=int, nargs="*", help="only for tests; default 1979-2018")
     p.add_argument("--log-every", type=int, default=50)
     p.add_argument("--seed", type=int, default=42)
     a = p.parse_args()
-    trainer = Trainer(a, load_stages(a.config, a.set))
+    stages = load_stages(a.config, a.set)
+    a.network = stages.pop("network", {})
+    trainer = Trainer(a, stages)
     if trainer.rank == 0:
         (a.out_dir / "stages.json").write_text(json.dumps(trainer.stages, indent=1))
     for name in a.stages or trainer.stages:  # stop at the first stage that did not finish in time

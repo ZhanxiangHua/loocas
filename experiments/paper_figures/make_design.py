@@ -23,9 +23,10 @@ p.add_argument("out", type=Path)
 a = p.parse_args()
 
 plt.rcParams.update({"font.family": "STIXGeneral", "mathtext.fontset": "stix", "pdf.fonttype": 42})
-W, H = 1000, 660  # drawing units; the figure is 6.5 inches wide
+W, H = 1000, 748  # drawing units; the figure is 6.5 inches wide
 INK, SOFT, A, B, GRAY, NOISE, EDGE = "#16202c", "#5a6675", "#bcd6f7", "#6fa5ea", "#eef1f5", "#fbd0ae", "#2a3a4d"
 RUST, BLUE = "#c2500d", "#1d5fb4"
+CONV, GREEN = "#c3e6cb", "#1c7a43"  # the full-resolution state
 WATER = LinearSegmentedColormap.from_list("water", ["#6b4a2b", "#c9a77c", "#f2ead9", "#8cc7dd", "#1f6fae", "#0b2c5e"])
 CHANGE = LinearSegmentedColormap.from_list("change", ["#5a3510", "#b98544", "#f6f3ec", "#4aa79c", "#0a4f4a"])
 HEAT = LinearSegmentedColormap.from_list("heat", ["#fdf8f3", "#fbd0ae", "#f08a3c", "#c2500d", "#5e1c00"])
@@ -90,51 +91,78 @@ def panel(x: float, y: float, w: float, h: float, title: str) -> None:
 
 
 # (a) one forecast step --------------------------------------------------------------------------------------------------
-panel(3, 3, 994, 322, "(a) One forecast step: two sets of weights, ten block calls")
+panel(3, 3, 994, 410, "(a) One forecast step: a loop with two states, one on tokens and one at full resolution")
 moist = lambda x: x * 1000  # g/kg
-text(72, 46, "Weather now", 8.4, bold=True)
-globe(20, 57, 104, moist(data["now_q700"]), WATER, 0, 10)
-text(72, 180, "Past 12 h change", 8.4, bold=True)
-globe(20, 191, 104, moist(data["change_q700"]), CHANGE, -5, 5, coast="#777777")
-text(72, 308, "69 variables each", 7.2, SOFT)
-ax.plot([126, 140, 140, 126], [109, 109, 243, 243], color=EDGE, lw=1.0, zorder=5)  # both are inputs
-arrow([(140, 156), (160, 156)])
-box(160, 100, 40, 112, "Input layers", rotation=90)
-arrow([(200, 156), (218, 156)])
-box(218, 100, 48, 112, "Entry\nblock\nA", A)
-ax.add_patch(FancyBboxPatch((292, 74), 366, 164, boxstyle="round,pad=6", fc="#f3f8fe", ec=BLUE, lw=1.3, ls=(0, (4, 2)), zorder=1))
-arrow([(266, 156), (302, 156)])
-box(302, 100, 72, 112, "Shared\nblock\nA", A, size=8.6)
-box(388, 100, 72, 112, "Shared\nblock\nB", B, size=8.6)
-box(474, 100, 44, 112, "3×3 conv.", rotation=90)
-box(532, 100, 50, 112, "Noise\nlayer", NOISE, RUST)
-box(596, 100, 44, 112, "Rescale", rotation=90)
-for x in (374, 460, 518, 582):  # between the parts of the loop
-    arrow([(x, 156), (x + 14, 156)])
-arrow([(618, 100), (618, 58), (338, 58), (338, 99)], BLUE, 1.8)
-ax.add_patch(plt.Circle((478, 58), 17, fc=BLUE, ec="white", lw=1.2, zorder=6))
-text(478, 58, "×4", 9.5, "white", bold=True, z=7)
-text(504, 44, "same weights in every pass", 7.6, BLUE, ha="left", bold=True)
-arrow([(180, 212), (180, 262), (322, 262), (322, 213)], SOFT)
-text(251, 276, "the input is added again at every pass", 7.2, SOFT)
-arrow([(618, 212), (618, 262), (700, 262), (700, 213)], SOFT)
-text(690, 276, "the exit block also reads every pass", 7.2, SOFT)
-arrow([(640, 156), (676, 156)])
-box(676, 100, 48, 112, "Exit\nblock\nB", B)
-arrow([(724, 156), (740, 156)])
-box(740, 100, 40, 112, "Decoder", rotation=90)
-for y, name, field, colours, low, high, coast in ((57, "Ensemble members", "members_q700", WATER, 0, 10, "white"), (191, "Their change", "members_change_q700", CHANGE, -5, 5, "#777777")):
+Y, G = 285, 143  # centre lines of the token state and of the full-resolution state
+text(72, 80, "Weather now", 8.4, bold=True)
+globe(20, 91, 104, moist(data["now_q700"]), WATER, 0, 10)
+text(72, 222, "Past 12 h change", 8.4, bold=True)
+globe(20, 233, 104, moist(data["change_q700"]), CHANGE, -5, 5, coast="#777777")
+text(72, 350, "69 variables each", 7.2, SOFT)
+ax.plot([126, 140, 140, 126], [143, 143, 285, 285], color=EDGE, lw=1.0, zorder=5)  # both are inputs
+arrow([(140, Y), (156, Y)])
+box(156, Y - 56, 38, 112, "Input layers", rotation=90)
+arrow([(194, Y), (210, Y)])
+box(210, Y - 56, 48, 112, "Entry\nblock\nA", A)
+ax.add_patch(FancyBboxPatch((284, 76), 382, 284, boxstyle="round,pad=6", fc="#f3f8fe", ec=BLUE, lw=1.3, ls=(0, (4, 2)), zorder=1))
+arrow([(660, 70), (660, 50), (290, 50), (290, 69)], BLUE, 1.8)
+ax.add_patch(plt.Circle((475, 50), 17, fc=BLUE, ec="white", lw=1.2, zorder=6))
+text(475, 50, "×4", 9.5, "white", bold=True, z=7)
+text(674, 50, "both states go through every pass", 7.6, BLUE, ha="left", bold=True)
+
+# full-resolution state
+ax.add_patch(FancyBboxPatch((352, G - 37), 204, 74, boxstyle="round,pad=5", fc="white", ec=GREEN, lw=1.1, ls=(0, (3, 2)), zorder=2))
+box(360, G - 30, 88, 60, "ConvNeXt\nblock 1", CONV, GREEN)
+box(462, G - 30, 88, 60, "ConvNeXt\nblock 2", CONV, GREEN)
+arrow([(448, G), (462, G)], GREEN)
+ax.add_patch(plt.Circle((556, G - 38), 13, fc=GREEN, ec="white", lw=1.0, zorder=6))
+text(556, G - 38, "×3", 7.6, "white", bold=True, z=7)
+arrow([(561, G), (586, G)], GREEN)
+box(586, G - 37, 38, 74, "Rescale", rotation=90, edge=GREEN)
+text(302, 88, "full resolution: 128×256 points, 192 channels", 7.2, GREEN, ha="left", bold=True)
+arrow([(175, Y - 56), (175, G), (347, G)], GREEN, 1.3)
+text(229, G - 13, "fine detail", 7.2, GREEN)
+arrow([(624, G), (762, G), (762, Y - 57)], GREEN, 1.3)
+text(730, G - 13, "fine detail", 7.2, GREEN)
+
+# exchange between the two states
+ax.plot([258, 323], [Y, Y], color=EDGE, lw=1.0, zorder=5)
+arrow([(300, Y), (300, G + 22), (347, G + 22)], GREEN, 1.3)
+arrow([(605, G + 37), (605, 208), (333, 208), (333, Y - 11)], GREEN, 1.3)
+text(470, 196, "added to the tokens at every pass", 7.2, GREEN)
+ax.add_patch(plt.Circle((333, Y), 10, fc="white", ec=GREEN, lw=1.1, zorder=6))
+text(333, Y - 0.5, "+", 9, GREEN, bold=True, z=7)
+
+# token state
+arrow([(343, Y), (358, Y)])
+box(358, Y - 56, 66, 112, "Shared\nblock\nA", A, size=8.6)
+box(437, Y - 56, 66, 112, "Shared\nblock\nB", B, size=8.6)
+box(516, Y - 56, 38, 112, "3×3 conv.", rotation=90)
+box(567, Y - 56, 46, 112, "Noise\nlayer", NOISE, RUST, size=7.6)
+box(626, Y - 56, 34, 112, "Rescale", rotation=90)
+for x in (424, 503, 554, 613):  # between the parts of the loop
+    arrow([(x, Y), (x + 13, Y)])
+text(402, 352, "tokens: 64×128, 448 channels", 7.2, BLUE, ha="left", bold=True)
+arrow([(175, Y + 56), (175, 374), (391, 374), (391, Y + 57)], SOFT)
+text(284, 385, "the input is added again at every pass", 7.2, SOFT)
+arrow([(643, Y + 56), (643, 374), (711, 374), (711, Y + 57)], SOFT)
+text(690, 385, "the exit block also reads every pass", 7.2, SOFT)
+arrow([(660, Y), (688, Y)])
+box(688, Y - 56, 46, 112, "Exit\nblock\nB", B)
+arrow([(734, Y), (744, Y)])
+box(744, Y - 56, 36, 112, "Decoder", rotation=90)
+for y, name, field, colours, low, high, coast in ((91, "Ensemble members", "members_q700", WATER, 0, 10, "white"), (233, "Their change", "members_change_q700", CHANGE, -5, 5, "#777777")):
     text(894, y - 11, name, 8.4, bold=True)  # the new state and its change are both inputs of the next step
-    arrow([(780, 156), (791, 156), (791, y + 52), (805, y + 52)])
+    arrow([(780, Y), (791, Y), (791, y + 52), (805, y + 52)])
     for i in (2, 1, 0):  # three members, the first one in front
         globe(806 + 36 * i, y, 104, moist(data[field][i]), colours, low, high, coast=coast, z=3 + 0.5 * (2 - i))
-text(894, 308, "both are the next input", 7.2, SOFT)
-for x, colour, s in ((152, A, "weights A"), (252, B, "weights B"), (352, NOISE, "noise: 0.7% of the parameters, off for the deterministic forecast")):  # legend
-    ax.add_patch(Rectangle((x, 298), 16, 12, fc=colour, ec=EDGE, lw=0.6, zorder=3))
-    text(x + 22, 304, s, 7.4, SOFT, ha="left")
+text(894, 350, "both are the next input", 7.2, SOFT)
+for x, colour, s in ((20, A, "weights A"), (112, B, "weights B"), (204, CONV, "ConvNeXt weights (own 7×7 filters for every pass)"), (566, NOISE, "noise: 0.7% of the parameters, off for the deterministic forecast")):  # legend
+    ax.add_patch(Rectangle((x, 397), 14, 10, fc=colour, ec=EDGE, lw=0.6, zorder=3))
+    text(x + 19, 402, s, 7.0, SOFT, ha="left")
 
 # (b) the noise layer ----------------------------------------------------------------------------------------------------
-top = 331
+top = 419
 panel(3, top, 548, 326, "(b) The noise layer: a product of four factors")
 white = np.random.default_rng(1).standard_normal((64, 128))
 globe(18, top + 56, 104, data["field"], DIVERGING, -2.6, 2.6, coast=None)
