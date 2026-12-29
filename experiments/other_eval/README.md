@@ -4,8 +4,11 @@
 
 **Result:** Loocas is the smallest and fastest model, but most larger models forecast better. Mean skill in 2020 over days 1 to 10 and eight variables:
 
-- RMSE against IFS-HRES: Sonny +5.4%, Pangu-Weather +7.4%, Loocas +12.4%, ArchesWeather-Mx4 +13.6%, Stormer +14.9%, GraphCast +15.2%, FuXi +18.6%
-- CRPS against IFS-ENS: Loocas +3.3%, ArchesWeatherGen +8.7%, U-Cast +10.1%, GenCast +10.7%
+- RMSE against IFS-HRES: Sonny +5.4%, Pangu-Weather +7.4%, Loocas +12.7%, ArchesWeather-Mx4 +13.6%, Stormer +14.9%, GraphCast +15.2%, FuXi +18.6%
+- CRPS against IFS-ENS: Loocas +6.3%, ArchesWeatherGen +8.7%, U-Cast +10.1%, GenCast +10.7%
+
+Time for 50 ten-day forecasts (compiled, fastest batch size): Loocas 21.5 s as an ensemble and 20.9 s deterministic, or 11.3 s and 11.1 s in our engine;
+the next fastest models are Sonny (30.0 s) and U-Cast (36.4 s).
 
 Checks of our own runs: Stormer has +14.7% in the official file (a similar version). U-Cast's CRPS of Z500 at days 1, 3 and 10 is 19.7, 53.9 and
 253.2, against 19.6, 53.5 and 253 in its paper.
