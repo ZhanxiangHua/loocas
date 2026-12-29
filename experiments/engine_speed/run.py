@@ -4,12 +4,15 @@
 
 Speed: one member for 60 steps of 12 hours, and 50 members for 14 days in batches of 26 and 24. Loading and the first call, which
 compiles, do not count. Accuracy: both are compared with the plain model in 32 bit, with the same noise, over four days.
+Some cards without a fan of their own, such as the L40, get hot and slow down within a minute. `--cool 55` waits before every measured
+run until the card is at 55 degrees Celsius.
 On GPUs without bfloat16 units, such as the V100, PyTorch emulates this format, so the plain model is very slow there.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import time
 from pathlib import Path
 from unittest import mock
@@ -24,6 +27,15 @@ from loocas.model.checkpoint import load_model
 from loocas.rollout import past_hours, rollout
 
 
+def wait_until_cool(limit: float) -> None:
+    """Wait until the GPU is at most `limit` degrees Celsius warm, 10 minutes at the longest."""
+    for _ in range(300):  # one look every two seconds
+        if float(subprocess.check_output(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"], text=True).split()[0]) <= limit:
+            return
+        time.sleep(2)
+    raise RuntimeError(f"the GPU did not cool down to {limit} degrees")
+
+
 def main() -> None:
     """Command line, see the top of this file."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -31,6 +43,7 @@ def main() -> None:
     p.add_argument("data_dir", type=Path)
     p.add_argument("--start", default="2019-03-05T00")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--cool", type=float, help="wait before every measured run until the GPU has at most this temperature")
     a = p.parse_args()
     model, norm = load_model(a.checkpoint, "cuda")
     turbo, start = TurboEngine(model, norm), np.datetime64(a.start, "h")
@@ -54,6 +67,8 @@ def main() -> None:
         try:
             for repeat in range(repeats + 1):  # the first run is not counted
                 torch.cuda.synchronize()
+                if a.cool:
+                    wait_until_cool(a.cool)
                 begin = time.perf_counter()
                 for members in batches:
                     for _ in run(engine, steps, members):  # the states are not used
