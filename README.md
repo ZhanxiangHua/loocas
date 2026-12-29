@@ -12,8 +12,8 @@ builds a better looped weather model and calls it LoopCast.
 - **Small:** 9.9M parameters, 40 MB per checkpoint. The weights are part of this repository.
 - **Ensemble and deterministic forecasts** to 14 days, 69 variables, 1.4° grid.
 - **Training cost:** about 170 A100 GPU-hours for the ensemble model, all stages included.
-- **Skill:** on average about level with IFS-ENS, the ensemble of the European weather centre, and slightly better from day 3 on (CRPS, 2020).
-  Larger machine learning ensembles such as GenCast are more accurate.
+- **Skill:** the ensemble has a 3 to 7% lower CRPS than IFS-ENS, the ensemble of the European weather centre, on days 1 to 10 of 2020 (mean of 19
+  variables), and the deterministic forecast has a lower RMSE than IFS-HRES for all 19 variables on all ten days. Larger machine learning ensembles such as GenCast are more accurate.
 - **Open:** data preparation, training, evaluation and a fast inference engine.
 
 ## Quick start
@@ -53,23 +53,23 @@ Ensemble, 50 members, CRPS:
 
 | Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
 |:--|--:|--:|--:|--:|--:|--:|
-| IFS-ENS | 10 of 19 (-2.0%) | 14 of 19 (-2.2%) | 13 of 19 (-1.5%) | 16 of 19 (-1.6%) | 19 of 19 (-1.5%) | 19 of 19 (-1.1%) |
-| GenCast | 0 of 19 (+20.9%) | 0 of 19 (+9.4%) | 0 of 19 (+7.3%) | 0 of 19 (+4.9%) | 0 of 19 (+2.6%) | 0 of 19 (+1.5%) |
-| NeuralGCM-ENS | 4 of 15 (+3.5%) | 0 of 15 (+5.3%) | 0 of 15 (+5.6%) | 0 of 15 (+4.1%) | 0 of 15 (+2.2%) | 0 of 15 (+0.9%) |
-| Sonny-ENS | 0 of 19 (+9.6%) | 0 of 19 (+7.2%) | 0 of 19 (+6.3%) | 0 of 19 (+4.7%) | 1 of 19 (+2.5%) | 2 of 19 (+1.0%) |
+| IFS-ENS | 15 of 19 (-7.0%) | 19 of 19 (-6.1%) | 19 of 19 (-4.9%) | 19 of 19 (-4.2%) | 19 of 19 (-2.9%) | 19 of 19 (-1.8%) |
+| GenCast | 0 of 19 (+14.8%) | 0 of 19 (+5.1%) | 0 of 19 (+3.5%) | 0 of 19 (+2.2%) | 0 of 19 (+1.2%) | 0 of 19 (+0.8%) |
+| NeuralGCM-ENS | 9 of 15 (-1.9%) | 6 of 15 (+1.1%) | 0 of 15 (+2.0%) | 0 of 15 (+1.4%) | 1 of 15 (+0.8%) | 4 of 15 (+0.2%) |
+| Sonny-ENS | 3 of 19 (+4.1%) | 3 of 19 (+2.9%) | 2 of 19 (+2.6%) | 2 of 19 (+2.0%) | 2 of 19 (+1.1%) | 3 of 19 (+0.3%) |
 
 Deterministic forecast, RMSE:
 
 | Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
 |:--|--:|--:|--:|--:|--:|--:|
-| IFS-HRES | 15 of 19 (-4.8%) | 17 of 19 (-6.8%) | 19 of 19 (-10.3%) | 19 of 19 (-14.8%) | 19 of 19 (-18.8%) | – |
-| IFS-ENS mean | 10 of 19 (-0.1%) | 6 of 19 (+1.1%) | 3 of 19 (+2.9%) | 1 of 19 (+3.8%) | 0 of 19 (+5.5%) | 0 of 19 (+7.3%) |
-| GraphCast | 0 of 19 (+23.8%) | 0 of 19 (+11.5%) | 0 of 19 (+4.9%) | 18 of 19 (-2.4%) | 19 of 19 (-9.6%) | – |
-| Pangu-Weather | 3 of 19 (+8.8%) | 3 of 19 (+2.5%) | 19 of 19 (-3.6%) | 19 of 19 (-10.0%) | 19 of 19 (-16.0%) | – |
-| Stormer | 4 of 19 (+7.2%) | 0 of 19 (+4.6%) | 1 of 19 (+2.9%) | 4 of 19 (+1.2%) | 7 of 19 (+0.5%) | 5 of 19 (+1.9%) |
+| IFS-HRES | 19 of 19 (-11.9%) | 19 of 19 (-11.6%) | 19 of 19 (-11.8%) | 19 of 19 (-12.7%) | 19 of 19 (-12.4%) | – |
+| IFS-ENS mean | 16 of 19 (-7.5%) | 17 of 19 (-3.9%) | 5 of 19 (+1.2%) | 0 of 19 (+6.4%) | 0 of 19 (+13.8%) | 0 of 19 (+19.4%) |
+| GraphCast | 1 of 19 (+14.7%) | 0 of 19 (+5.9%) | 0 of 19 (+3.2%) | 13 of 19 (-0.0%) | 17 of 19 (-2.5%) | – |
+| Pangu-Weather | 4 of 19 (+0.8%) | 18 of 19 (-2.6%) | 19 of 19 (-5.2%) | 19 of 19 (-7.8%) | 19 of 19 (-9.4%) | – |
+| Stormer | 10 of 19 (-0.7%) | 8 of 19 (-0.5%) | 4 of 19 (+1.3%) | 1 of 19 (+3.7%) | 0 of 19 (+8.4%) | 0 of 19 (+13.3%) |
 <!-- /RESULTS -->
 
-ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was used once. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
+ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was only used for the final scores. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
 A deterministic forecast that is trained for low RMSE becomes smoother with lead time, which helps its RMSE; keep that in mind for the second table.
 `uv run loocas compare --help` compares with every official model, and `scores/` has our files.
 
@@ -80,18 +80,18 @@ Seconds per forecast on one GPU, without loading data and after the first call, 
 
 | GPU | 50 members, 14 days: turbo | standard | 1 member, 60 steps of 12 h: turbo | standard |
 |:--|--:|--:|--:|--:|
-| H100 (80 GB) | 4.5 | 13.2 | 0.38 | 1.4 |
-| A100 (40 GB) | 9.0 | 23.3 | 0.75 | 2.5 |
-| L40 | 14.7 | 32.1 | 0.99 | 1.6 |
-| V100 (32 GB) | 38.2 | – | 2.9 | 37.4 |
+| H100 (80 GB) | 8.3 | 27.1 | 0.68 | 2.4 |
+| A100 (40 GB) | 15.1 | 47.9 | 1.28 | 4.0 |
+| L40 (48 GB) | 24.3 | 71.2 | 1.51 | 3.4 |
+| V100 (32 GB) | 58.5 | – | 4.5 | 43.1 |
 
-The V100 has no hardware for bfloat16, the 16-bit format of the standard engine. PyTorch emulates it, which explains the 37.4 s, and 50 members
-run out of memory. With float16, a development version of the standard engine took 6.4 s.
+The V100 has no hardware for bfloat16, the 16-bit format of the standard engine. PyTorch emulates it, which explains the 43.1 s, and 50 members
+run out of memory. The L40 was allowed to cool between the runs, because a hot card slows down.
 
-The 50 members run in batches of 26 and 24. The turbo engine needs 5.8 GB of GPU memory for this.
+The 50 members run in batches of 26 and 24. The turbo engine needs up to 9.6 GB of GPU memory in this test (V100: 10.7 GB), the standard engine 14.1 GB.
 
-The turbo engine gives the same scores: over 183 starts of 2020 with 50 members, mean CRPS and RMSE differ by less than 0.1% from the standard
-engine at every lead time we compared, and the spread-skill ratio by less than 0.5%. The scores above are from the standard engine.
+The turbo engine gives the same scores: over 183 starts of 2020 with 50 members, CRPS and RMSE averaged over the 19 variables differ by at most 0.2% from the
+standard engine on every day, and the spread-skill ratio by less than 0.5%. The scores above are from the standard engine.
 <!-- /TURBO -->
 
 ## How it works
