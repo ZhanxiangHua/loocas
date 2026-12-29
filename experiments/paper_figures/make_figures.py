@@ -278,7 +278,7 @@ def coastline(path: Path = COAST):
 
 
 def heatwave() -> None:
-    """Figure: Pacific Northwest, June 2021. Maps from five days before, and the land mean of the box by starting day."""
+    """Figure: Pacific Northwest, June 2021. Maps from six days before, and the land mean of the box by starting day."""
     sys.path.insert(0, str(REPO / "experiments/heatwave"))
     from run import EVENTS, box_weights
     name = "pacific_northwest_2021"
@@ -288,24 +288,31 @@ def heatwave() -> None:
     o, ours = np.load(PLACES.heatwave_dir / f"{name}_observed.npz"), np.load(PLACES.heatwave_dir / f"{name}_loocas.npz")["loocas"] - 273.15
     ifs, era5, lat, lon = o["ifs"] - 273.15, o["era5"] - 273.15, o["lat"], o["lon"]
     _, _, south, north, west, east = EVENTS[name]
-    fig = plt.figure(figsize=(6.5, 4.1), constrained_layout=True)
-    grid = fig.add_gridspec(2, 3, height_ratios=[1.15, 1])
+    fig = plt.figure(figsize=(6.5, 3.9), constrained_layout=True)
+    grid = fig.add_gridspec(2, 5, height_ratios=[1, 1.05])
     ramp = LinearSegmentedColormap.from_list("t", ["#fff6ee", "#fbc9a9", "#f47230", "#b23f08", "#4f1a00"])
-    columns = np.nonzero((lon >= west % 360 - 8) & (lon <= east % 360 + 8))[0]
-    rows = np.nonzero((lat >= south - 4) & (lat <= north + 2))[0]
-    maps = {"ERA5": era5, "Loocas, 5 days before": ours[4].mean(0), "IFS-ENS, 5 days before": ifs[4].mean(0)}
-    axes = [fig.add_subplot(grid[0, i]) for i in range(3)]
-    for ax, (title, x) in zip(axes, maps.items()):  # one map each
-        im = ax.pcolormesh(lon[columns] - 360, lat[rows], x[np.ix_(columns, rows)].T, cmap=ramp, vmin=10, vmax=40, shading="nearest", rasterized=True)
+    signed = LinearSegmentedColormap.from_list("d", ["#0c3a75", "#257de0", "#a9cbf3", "#ffffff", "#fbc9a9", "#f47230", "#8f3407"])
+    columns = np.nonzero((lon >= west % 360 - 3) & (lon <= east % 360 + 3))[0]
+    rows = np.nonzero((lat >= south - 3) & (lat <= north + 3))[0]
+    ahead = {"Loocas": ours[5].mean(0), "IFS-ENS": ifs[5].mean(0)}      # ensemble means of the forecasts from six days before
+    maps = [("ERA5", era5), *ahead.items(), *((f"{k} \u2212 ERA5", x - era5) for k, x in ahead.items())]
+    axes = [fig.add_subplot(grid[0, i]) for i in range(5)]
+    images = []
+    for i, (ax, (title, x)) in enumerate(zip(axes, maps)):  # one map each: three temperatures, two errors
+        colours = {"cmap": ramp, "vmin": 5, "vmax": 45} if i < 3 else {"cmap": signed, "vmin": -8, "vmax": 8}
+        images.append(ax.pcolormesh(lon[columns] - 360, lat[rows], x[np.ix_(columns, rows)].T, shading="nearest", rasterized=True, **colours))
         for xy in coastline():
             ax.plot(xy[:, 0], xy[:, 1], color=INK, lw=0.5)
         ax.plot([west, east, east, west, west], [south, south, north, north, south], color=INK, lw=0.7, ls=(0, (4, 2)))
-        ax.set(xlim=(west - 7, east + 7), ylim=(south - 3, north + 1), title=title, xticks=[-130, -120, -110], yticks=[40, 50, 60])
+        ax.set(xlim=(west - 1, east + 1), ylim=(south - 1, north + 1), xticks=[-130, -110], yticks=[40, 50, 60])
+        ax.set_title(title, fontsize=7.5)
+        ax.tick_params(labelleft=i == 0)
         ax.set_aspect(1 / np.cos(np.deg2rad(52)))
         ax.spines[:].set_visible(True)
-    bar = fig.colorbar(im, ax=axes, shrink=0.8, aspect=18, pad=0.01)
-    bar.set_label("2 m temperature (°C)")
-    bar.outline.set_visible(False)
+    for im, part, label in ((images[0], axes[:3], "2 m temperature (°C)"), (images[3], axes[3:], "Error (°C)")):  # one colour bar below each group
+        bar = fig.colorbar(im, ax=part, location="bottom", shrink=0.6, aspect=26, pad=0.02)
+        bar.set_label(label)
+        bar.outline.set_visible(False)
     w, ax = box_weights(name, lat, lon, o["land"]), fig.add_subplot(grid[1, :])
     truth = (era5 * w).sum()
     for x, colour, shift, label in ((ours, BLUE, -0.16, "Loocas"), (ifs, ORANGE, 0.16, "IFS-ENS")):  # members as a box: 5-95% and middle half
@@ -323,11 +330,11 @@ def heatwave() -> None:
 
 
 def cyclones() -> None:
-    """Figure: tracks of all members for the two strongest hurricanes that kept 34 kt for 120 hours; table: mean errors over all hurricanes."""
+    """Figure: tracks of all members for two hurricanes of the main test that kept 34 kt for 120 hours; table: mean errors over all hurricanes."""
     results, tracks = json.loads((PLACES.cyclone_dir / "scores.json").read_text()), np.load(PLACES.cyclone_dir / "tracks.npz")
     storms = json.loads((PLACES.cyclone_dir / "best_tracks_2020.json").read_text())
     fig, axes = plt.subplots(2, 2, figsize=(6.5, 4.9), constrained_layout=True)
-    for row, storm in zip(axes, ("DELTA", "TEDDY")):  # one storm per row
+    for row, storm in zip(axes, ("DELTA", "EPSILON")):  # one storm per row
         best, start = storms[storm], results["starts"][storm]
         times = [str(np.datetime64(start) + np.timedelta64(h, "h"))[:16] for h in range(0, 121, 6)]
         seen = np.array([best[t][:2] for t in times])
@@ -355,7 +362,7 @@ def cyclones() -> None:
             ax.set_title(f"{storm.capitalize()}: {title}", loc="left")
             ax.grid(color=GRID, lw=0.4)
         row[0].set_ylabel("Latitude (°)")
-    axes[1, 0].legend(frameon=True, framealpha=0.85, edgecolor="none", fontsize=6.3, loc="upper right")
+    axes[1, 0].legend(frameon=True, framealpha=0.85, edgecolor="none", fontsize=6.3, loc="upper left")
     for ax in axes[1]:
         ax.set_xlabel("Longitude (°)")
     fig.savefig(PLACES.out / "cyclones.pdf")

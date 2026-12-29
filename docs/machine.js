@@ -7,14 +7,15 @@
 const STEP = {rise: .09, entry: .23, ring: .30, exit: .74, fall: .81, land: .95, trail: .08};
 const LAP = (STEP.exit - STEP.ring) / 4, TURN = 2 * Math.PI, RING_RADIUS = 1.78;
 const GATES = [                                                    // place on the ring as a part of one turn
-  {name: "Block A", at: .13, color: "#5aa2ff", block: true}, {name: "Block B", at: .37, color: "#a58bff", block: true},
-  {name: "3 × 3", at: .6, color: "#8fa7b8", small: true}, {name: "Noise", at: .87, color: "#ff8d47", small: true}];
+  {name: "Grid", at: .11, color: "#4fcf9a"}, {name: "Block A", at: .33, color: "#5aa2ff"}, {name: "Block B", at: .53, color: "#a58bff"},
+  {name: "3 × 3", at: .7, color: "#8fa7b8", small: true}, {name: "Noise", at: .88, color: "#ff8d47", small: true}];
+const GRID = .15;                                                    // half of the way around the gate on which a token is open as four cells
 const PORTS = [{name: "Entry, A", short: "Entry", angle: -.75, height: -.57, color: "#5aa2ff", f: .258}, {name: "Exit, B", short: "Exit", angle: .75, height: .57, color: "#a58bff", f: .782}];
 
 const TOKEN_VERTEX = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec4 token; in vec4 chance;                                      // token: longitude, latitude, order, column+row*128; chance: random numbers
-uniform sampler2D map; uniform float step_, spin, scale, ratio, ghost, calmness, lines; uniform vec2 centre, canvas, camera; uniform int frames;
+uniform sampler2D map; uniform float step_, spin, scale, ratio, ghost, calmness, lines; uniform vec2 centre, canvas, camera; uniform int frames, cell;
 uniform vec3 palette[7];
 out vec4 tint;
 const float PI2 = 6.2831853;
@@ -33,7 +34,7 @@ void main(){
   float lon = token.x+spin, c = cos(token.y); vec3 home = vec3(c*sin(lon), sin(token.y), c*cos(lon));
   float s = max(0., step_-${STEP.trail}*token.z), whole = floor(s), f = s-whole; int n = int(whole);
   float before = humidity(n), after = humidity(n+1);
-  vec2 off = chance.xy; vec3 p = home; float flight = 0., flash = 0., web = 0., mixing = 0.;
+  vec2 off = chance.xy; vec3 p = home; float flight = 0., flash = 0., web = 0., mixing = 0., open = 0.;
   if(f > ${STEP.rise} && f < ${STEP.land}){
     if(f < ${STEP.entry}){                                           // rise from the globe to the start of the ring
       float t = smoothstep(${STEP.rise}, ${STEP.entry}, f); vec3 goal = ring(-1.25, -.95, off), over = home*1.5+vec3(0., -.25, 0.);
@@ -41,10 +42,10 @@ void main(){
     } else if(f < ${STEP.ring}){ float t = (f-${STEP.entry})/${(STEP.ring - STEP.entry).toFixed(4)}; p = ring(-1.25*(1.-t), -.95*(1.-t), off); flight = 1.;
     } else if(f < ${STEP.exit}){                                     // four laps
       float lap = (f-${STEP.ring})/${LAP.toFixed(5)}, k = floor(lap), a = lap-k; flight = 1.;
-      float since = a-${GATES[3].at}, size = k < .5 ? 1. : k < 1.5 ? .66 : k < 2.5 ? .39 : .22;       // measured size of the noise per pass
+      float since = a-${GATES[4].at}, size = k < .5 ? 1. : k < 1.5 ? .62 : k < 2.5 ? .43 : .12;       // measured size of the noise per pass
       if(since > 0.) flash = size*smoothstep(0., .03, since)*(1.-smoothstep(.04, .13, since));
-      off += flash*(chance.zw-.5)*.75; p = ring(a*PI2, 0., off); mixing = (k+a)/4.;
-      web = max(1.-abs(a-${GATES[0].at})/.1, 1.-abs(a-${GATES[1].at})/.1);
+      off += flash*(chance.zw-.5)*.75; open = 1.-smoothstep(.45, 1., abs(a-${GATES[0].at})/${GRID}); off = off*(1.+.35*open)+.021*open*(vec2(cell%2, cell/2)*2.-1.); p = ring(a*PI2, 0., off); mixing = (k+a)/4.;
+      web = max(1.-abs(a-${GATES[1].at})/.09, 1.-abs(a-${GATES[2].at})/.09);
     } else if(f < ${STEP.fall}){ float t = (f-${STEP.exit})/${(STEP.fall - STEP.exit).toFixed(4)}; p = ring(1.25*t, .95*t, off); flight = 1.; mixing = 1.;
     } else { float t = smoothstep(${STEP.fall}, ${STEP.land}, f); vec3 goal = ring(1.25, .95, off), over = home*1.5+vec3(0., .25, 0.);
       p = mix(mix(goal, over, t), mix(over, home, t), t); flight = 1.-t; mixing = 1.; }
@@ -55,11 +56,11 @@ void main(){
   vec3 eye = vec3(0., 0., 6.4), ray = normalize(q-eye); float along = dot(-eye, ray), miss = length(eye+ray*along);
   float behind = length(q-eye) > along ? 1.-smoothstep(.96, 1.0, miss) : 0.;
   vec2 pixel = centre+at*scale; gl_Position = vec4(pixel/canvas*2.-1., 0., 1.);
-  vec3 color = paint(mix(before, after, mixing)); color = mix(color, color*.6+vec3(.05, .2, .42), flight*.8); color = mix(color, vec3(1., .5, .2), min(1., flash*1.6));
+  vec3 color = paint(mix(before, after, mixing)); color = mix(color, color*.6+vec3(.05, .2, .42), flight*.8); color = mix(color, vec3(1., .5, .2), min(1., flash*1.6)); color = mix(color, color*.55+vec3(.1, .42, .28), open*.75);
   float light = mix(.95*smoothstep(-.25, .75, q.z)+.05, .62, flight);
   float size = scale*ratio_(flight, c)*6.4/depth;
-  gl_PointSize = max(size, 1.1*ratio);
-  float alpha = light*(1.-behind)*(ghost > .5 ? .24 : 1.);
+  size *= 1.-.42*open; gl_PointSize = max(size, 1.1*ratio);
+  float alpha = light*(1.-behind)*(ghost > .5 ? .24 : 1.)*(cell > 0 ? open : 1.);
   if(lines > .5){ alpha = max(0., web)*.15*calmness; color = vec3(.55, .74, 1.); }
   tint = vec4(color*alpha, alpha*mix(1., .8, flight));
 }`.replace("void main(){", "float ratio_(float flight, float c){ return mix(.046*max(.22, c), .012+.011*chance.z, flight); }\nvoid main(){");
@@ -137,9 +138,10 @@ class Machine {
         set("step_", this.step); set("spin", this.spin); set("scale", this.scale * ratio); set("ratio", ratio); set("calmness", Math.min(1, .09 / this.speed));
         gl.uniform2f(at("centre"), this.cx * ratio, (this.height - this.cy) * ratio); gl.uniform2f(at("canvas"), this.paint.width, this.paint.height);
         gl.uniform2f(at("camera"), this.yaw, this.pitch); gl.uniform1i(at("frames"), this.total + 1); gl.uniform3fv(at("palette"), PALETTES.flow.flatMap(rgb));
-        set("lines", 0); set("ghost", 1); gl.drawArrays(gl.POINTS, 0, 8192);          // what stays behind on the globe
+        gl.uniform1i(at("cell"), 0); set("lines", 0); set("ghost", 1); gl.drawArrays(gl.POINTS, 0, 8192);          // what stays behind on the globe
         set("ghost", 0); set("lines", 1); gl.drawElements(gl.LINES, this.pairs, gl.UNSIGNED_SHORT, 0);
-        set("lines", 0); gl.drawArrays(gl.POINTS, 0, 8192);
+        set("lines", 0);
+        for (let cell = 0; cell < 4; cell++) { gl.uniform1i(at("cell"), cell); gl.drawArrays(gl.POINTS, 0, 8192); }      // the four cells of a token; three of them only show at the full-grid gate
       }
     }
     const g = this.draw.getContext("2d"); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, this.width, this.height); g.lineCap = "round";
@@ -162,7 +164,7 @@ class Machine {
         if (small) {                                               // beside the globe, not on it
           const edge = Math.sqrt(Math.max(0, (1.05 * this.scale) ** 2 - (down - this.cy) ** 2)); if (edge) across = dx > 0 ? Math.max(across, this.cx + edge + half - 3) : Math.min(across, this.cx - edge - half + 3);
         }
-        g.fillText(name, Math.max(half, Math.min(this.width - half, across)), down);
+        g.fillText(name, Math.max(half, Math.min(this.width - (small ? half : x > 0 ? g.measureText(name).width + 12 : 0), across)), down);
       }
       g.globalAlpha = 1;
     };
@@ -173,8 +175,9 @@ class Machine {
   /* Numbers for the text beside the animation. */
   state() {
     const middle = Math.max(0, this.step - STEP.trail / 2), call = Math.min(this.total - 1, Math.floor(middle)), f = middle >= this.total ? 1 : middle - call;
-    const passed = [PORTS[0].f, ...[0, 1, 2, 3].flatMap(k => [STEP.ring + LAP * (k + GATES[0].at), STEP.ring + LAP * (k + GATES[1].at)]), PORTS[1].f].filter(t => f > t).length;
+    const near = [0, 1, 2, 3, 4, 5].map(i => GATES[0].at + (i - 2.5) * .03);      // two convolutional blocks, three times in turn
+    const passed = [PORTS[0].f, ...[0, 1, 2, 3].flatMap(k => [...near, GATES[1].at, GATES[2].at].map(a => STEP.ring + LAP * (k + a))), PORTS[1].f].filter(t => f > t).length;
     const part = f < STEP.rise ? 0 : f < STEP.ring ? 1 : f < STEP.exit ? 2 + Math.min(3, Math.floor((f - STEP.ring) / LAP)) : f < .88 ? 6 : 7;
-    return {call, part, blocks: call * 10 + passed, hours: this.data.leads[f > .9 ? call + 1 : call], done: middle >= this.total};
+    return {call, part, blocks: call * 34 + passed, hours: this.data.leads[f > .9 ? call + 1 : call], done: middle >= this.total};
   }
 }

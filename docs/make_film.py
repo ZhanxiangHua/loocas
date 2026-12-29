@@ -61,6 +61,10 @@ def record(a: argparse.Namespace) -> None:
             return result, (k, v)
         block._attention = call
 
+    def on_grid(x):
+        """Four cells per token -> (1, 128, 256, channels)."""
+        return F.pixel_shuffle(x.transpose(1, 2).reshape(1, -1, ROWS, COLUMNS), 2).permute(0, 2, 3, 1)
+
     def widened(i, _):
         """The two wide copies of the chosen token in the feed-forward layer; the first call is the entry block."""
         x, w_in, _ = i
@@ -79,6 +83,13 @@ def record(a: argparse.Namespace) -> None:
         watch(block, "loop_pass", lambda i, r, name=name, block=block: (keep("in_" + name, i[0][0]), keep("out_" + name, r[0][0]),
               keep("token_gate_" + name, (2 * torch.sigmoid(block.token_gate(i[0]) + block.condition_gate(i[1]).unsqueeze(1)))[0])))
         watch(block, "end_pass", lambda i, r, name=name: (keep("end_in_" + name, i[0][0]), keep("end_out_" + name, r[0])))
+    # the second state at full resolution: before and after every pass, and the first pass in more detail
+    watch(model, "_grid_pass", lambda i, r: (keep("grid_before", i[2][0]), keep("grid_after", r[0][0]), keep("met", r[1][0])))
+    watch(model.up, "forward", lambda i, r: keep("up", on_grid(r)[0]))
+    watch(model.down, "forward", lambda i, r: keep("down", r[0]))
+    for k, block in enumerate(model.grid_blocks):  # two blocks, three calls each per pass
+        watch(block, "forward", lambda i, r, k=k: keep(f"grid_block{k}", r[0]) if i[2] == 0 else None)
+        keep("filters", block.kernels[:, :, 0])
     watch(model.loop_noise, "forward", lambda i, r: (keep("before_noise", i[0][0]), keep("noise", r[0])))
     watch(model.loop_noise, "draw", lambda i, r: (keep("fields", r[0][:, 0, :, 0]), keep("style", model.loop_noise.style_proj(r[1])[0])))
     watch(model.loop_highway, "forward", lambda i, r: ([keep("passes", x[0]) for x in i[2]], keep("start", i[0][0]), keep("highway", r[0])))
@@ -119,7 +130,8 @@ def record(a: argparse.Namespace) -> None:
 PALETTES = {  # colours for a dark page
     "water": ["#6b4a2b", "#c9a77c", "#f2ead9", "#8cc7dd", "#1f6fae", "#0b2c5e"], "warm": ["#27418c", "#4f86c6", "#a9d0e4", "#f4eed6", "#f3b562", "#d9552b", "#6e0f1f"],
     "both": ["#3f8df0", "#24507f", "#132333", "#8a4a22", "#ff9a55"], "land": ["#132333", "#3b5064", "#8fa7b8", "#e6eef1"], "sun": ["#132333", "#5d4a24", "#c79a35", "#ffe08a"],
-    "glow": ["#132333", "#22497f", "#3f8df0", "#a9d0ff", "#ffffff"], "noise": ["#132333", "#5f3015", "#c2500d", "#ff8d47", "#ffe3cc"], "violet": ["#132333", "#43357f", "#8a6cf0", "#d9ccff", "#ffffff"]}
+    "glow": ["#132333", "#22497f", "#3f8df0", "#a9d0ff", "#ffffff"], "noise": ["#132333", "#5f3015", "#c2500d", "#ff8d47", "#ffe3cc"], "violet": ["#132333", "#43357f", "#8a6cf0", "#d9ccff", "#ffffff"],
+    "green": ["#132333", "#1c5a4a", "#3fbf8f", "#c4f3dc", "#ffffff"]}
 
 
 def picture(x: np.ndarray) -> str:
@@ -165,7 +177,7 @@ def pack(a: argparse.Namespace) -> None:
     for i, k in enumerate((3, 20, 33, 50)):  # four of the 64 maps of the full-resolution path
         add(f"feature{i}", z["features"][0][k], "violet")
     change = z["coarse"][0] + z["fine"][0]
-    for name, x in (("coarse", z["coarse"][0]), ("fine", z["fine"][0]), ("change", change)):  # both paths of the decoder, one scale
+    for name, x in (("coarse", z["coarse"][0]), ("fine", 5 * z["fine"][0]), ("change", change)):  # both paths of the decoder; the fine one is small and shown 5 times stronger
         add(name, x, "both", high=float(np.quantile(np.abs(change), 0.99)), both=True)
 
     # token sheets: three main patterns of all states, without the mean of each latitude, which would hide the weather
@@ -177,7 +189,7 @@ def pack(a: argparse.Namespace) -> None:
 
     mixture = np.array([[72, 14, -76], [42, 56, 36], [-28, 36, -6]], float)  # first pattern blue to orange, second dark to light, third purple to green
     states = {"tokens": z["tokens"][0], "entry": z["start"][0], "fed": z["in_a"][0], "after_a": z["out_a"][0], "after_b": z["out_b"][0], "after_3x3": z["before_noise"][0],
-              "noisy": z["before_noise"][0] + z["noise"][0], **{f"pass{r + 1}": z["passes"][r] for r in range(4)}, "gathered": z["highway"][0], "exit": z["end_out_b"][0]}
+              "noisy": z["before_noise"][0] + z["noise"][0], **{f"pass{r + 1}": z["passes"][r] for r in range(4)}, "gathered": z["highway"][0], "exit": z["end_out_b"][0], "met": z["met"][0]}
     _, _, axes = np.linalg.svd(np.concatenate([free(x)[::9] for x in states.values()]), full_matrices=False)
     for name, x in states.items():  # each sheet with its own limits, because its spread changes from part to part
         parts = free(x) @ axes[:3].T
@@ -185,11 +197,27 @@ def pack(a: argparse.Namespace) -> None:
         place = 2 * np.clip((parts - low) / (high - low), 0, 1) - 1
         maps[name] = picture(np.clip([118, 125, 140] + place @ mixture, 0, 255).astype(np.uint8).reshape(ROWS, COLUMNS, 3))
 
+    # the state at full resolution, coloured in the same way by three main patterns of its own
+    def level(x: np.ndarray) -> np.ndarray:
+        """Cells of size 1 without the mean of their latitude."""
+        x = scaled(x)
+        return (x - x.mean(1, keepdims=True)).reshape(-1, x.shape[-1])
+
+    fine = {"grid_start": z["grid_before"][0], "grid_fed": z["grid_before"][0] + z["up"][0], **{f"grid{r + 1}": z["grid_after"][r] for r in range(4)}}
+    _, _, axes = np.linalg.svd(np.concatenate([level(x)[::37] for x in fine.values()]), full_matrices=False)
+    for name, x in fine.items():  # each sheet with its own limits
+        parts = level(x) @ axes[:3].T
+        low, high = np.quantile(parts, [0.02, 0.98], axis=0)
+        place = 2 * np.clip((parts - low) / (high - low), 0, 1) - 1
+        maps[name] = picture(np.clip([118, 125, 140] + place @ mixture, 0, 255).astype(np.uint8).reshape(2 * ROWS, 2 * COLUMNS, 3))
+    size_of = lambda x: np.sqrt((x ** 2).mean(-1))
+    add("from_grid", tokens(size_of(z["down"][0])), "green")
+
     for name, heads in (("a", z["attention_a"][1]), ("b", z["attention_b"][0])):  # first pass; index 0 of block A is the entry block
         add("attention_" + name, tokens(heads.mean(0) ** 0.4), "glow", 0)
         for h in range(14):  # the root makes weak links visible
             add(f"head_{name}{h}", tokens(heads[h] ** 0.4), "glow", 0)
-    add("gate_a", tokens(z["token_gate_a"][0][:, 1]), "violet")
+    add("gate_a", tokens(z["token_gate_a"][0][:, 0]), "violet")   # gate of the attention; that of the feed-forward layer is open everywhere
     add("local", tokens(np.sqrt(((z["before_noise"][0] - z["out_b"][0]) ** 2).mean(-1))), "glow")
     size = np.sqrt((z["noise"] ** 2).mean(-1))
     for r in range(4):  # one scale for all passes
@@ -212,7 +240,17 @@ def pack(a: argparse.Namespace) -> None:
         links.append([int(r), int(c), round(float(listened[r, c]), 5)])
         listened[max(0, r - 2):r + 3, max(0, c - 2):c + 3] = 0
     rows = z["latitude_scale"][0]
+    filters = z["filters"][0][0]                     # (channels, 7, 7) of the first block in the first pass
+    strongest = np.argsort(-np.sqrt((filters ** 2).sum((1, 2))))[:6]
+    lat, lon = (np.deg2rad(x) for x in np.divmod(np.arange(ROWS * COLUMNS), COLUMNS))
+    lat, lon = lat * 180 / ROWS + np.deg2rad(90 / ROWS - 90), lon * 360 / COLUMNS
+    way = np.sin(lat) * np.sin(lat[TOKEN]) + np.cos(lat) * np.cos(lat[TOKEN]) * np.cos(lon - lon[TOKEN])
+    close = 6371 * np.arccos(np.clip(way, -1, 1)) < 2000
+    near = lambda heads: (100 * heads[:, close].sum(1)).round().astype(int).tolist()      # percent of the attention within 2,000 km, per head
+    noisy = z["before_noise"][0] + z["noise"][0]
     numbers = {
+        "filters": [unit(filters[k]) for k in strongest], "near": {"a": near(z["attention_a"][1]), "b": near(z["attention_b"][0])}, "size": round(float(size_of(noisy[TOKEN])), 1),
+        "noise": (100 * size.mean(1) / size[0].mean()).round().astype(int).tolist(),
         "token": [TOKEN // COLUMNS, TOKEN % COLUMNS], "links": links, "qkv": [unit(x[:56]) for x in z["qkv"][0]], "wide": [unit(x[:56]) for x in z["wide"][1]], "weights": [unit(x) for x in z["weights"][0]],
         "strip": {k: unit(states[k][TOKEN][:56]) for k in ("tokens", "entry", "fed", "after_a", "after_b", "noisy", "pass1")},
         "raw": {k: states[k][TOKEN][:56].round(2).tolist() for k in ("noisy", "pass1")},
@@ -220,7 +258,7 @@ def pack(a: argparse.Namespace) -> None:
         "style": unit(z["style"][0][:56]), "strength": (np.stack([smooth(np.abs(x[order])) for x in z["strength"]]) / np.abs(z["strength"][0]).max()).round(3).tolist(),
         "latitude": [rows[:, i].round(3).tolist() for i in np.argsort(-rows.std(0))[:3]]}
     (ROOT / "docs/film-data.js").write_text("// written by docs/make_film.py\nconst FILM = " + json.dumps({"maps": maps, **numbers}, separators=(",", ":")) + ";\n")
-    print("kB", round(sum(map(len, maps.values())) / 1000), len(maps), {k: numbers[k] for k in ("token", "mix", "correction", "share")})
+    print("kB", round(sum(map(len, maps.values())) / 1000), len(maps), {k: numbers[k] for k in ("token", "mix", "correction", "share", "near", "size", "noise")}, "mix of all passes", z["mix"].round(2).tolist())
 
 
 def main() -> None:

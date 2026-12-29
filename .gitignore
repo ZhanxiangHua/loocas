@@ -26,3 +26,6 @@ dist/
 # environments of other models, and results of experiments
 /experiments/other_eval/envs/*/.venv/
 /experiments/*/results/
+
+# design notes of the looped ConvNeXt variants
+/convnext_brainstorming/

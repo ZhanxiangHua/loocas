@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loocas: a looped Transformer for global weather forecasts</title>
-<meta name="description" content="Two Transformer blocks, applied four times. Ensemble weather forecasts to 14 days with 9.9 million parameters.">
+<meta name="description" content="A looped Transformer with a second state at full resolution. Ensemble weather forecasts to 14 days with 9.9 million parameters.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%231d5fb8' stroke-width='5' stroke-dasharray='58 18'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23c4530f'/%3E%3C/svg%3E">
 <style>
 @font-face{font-family:Archivo;src:url(fonts/archivo.woff2) format("woff2");font-weight:300 800;font-stretch:62% 125%;font-display:swap}
@@ -245,16 +245,16 @@ footer p+p{margin-top:10px}
 
 <section class="machine night" id="top" aria-label="Loocas">
 <canvas id="machine-points" aria-hidden="true"></canvas>
-<canvas id="machine-lines" role="img" aria-label="Animation: the globe breaks into 8,192 tokens. They fly through an entry block, four times around a ring with block A, block B, a 3 by 3 convolution and noise, and through an exit block. They land on the globe as the weather 12 hours later."></canvas>
+<canvas id="machine-lines" role="img" aria-label="Animation: the globe breaks into 8,192 tokens. They fly through an entry block, four times around a ring, where each token first opens into its four grid cells for the convolutional blocks and then passes block A, block B, a 3 by 3 convolution and noise, and through an exit block. They land on the globe as the weather 12 hours later."></canvas>
 <div class="title">
 <h1>Loocas</h1>
-<p class="lead">A weather model that loops. Two Transformer blocks, applied four times, forecast the whole globe with 9.9 million parameters.</p>
+<p class="lead">A weather model that loops. Four small blocks, applied again and again, forecast the whole globe with 9.9 million parameters.</p>
 <div class="links"><a class="button main" href="https://github.com/ZhanxiangHua/loocas">Code and weights</a><a class="button" href="#design">Watch how it works</a><span data-preprint></span></div>
 <p class="ticker">Since you opened this page, one A100 GPU could have finished <b id="ticker">0</b> <span id="ticker-word">ensembles</span> of 50 ten-day forecasts.<i><i id="ticker-bar"></i></i></p>
 </div>
 <div class="panel">
 <p id="caption"></p>
-<dl class="counts"><div><dt>Forecast</dt><dd id="count-day">Day 0</dd></div><div><dt>Block calls</dt><dd id="count-calls">0</dd></div><div><dt>Blocks stored</dt><dd>2</dd></div></dl>
+<dl class="counts"><div><dt>Forecast</dt><dd id="count-day">Day 0</dd></div><div><dt>Block calls</dt><dd id="count-calls">0</dd></div><div><dt>Blocks stored</dt><dd>4</dd></div></dl>
 <div class="track" id="parts"><button id="machine-play">Pause</button></div>
 </div>
 </section>
@@ -262,14 +262,14 @@ footer p+p{margin-top:10px}
 <section class="speed night" id="speed" aria-labelledby="speed-title">
 <div class="inner">
 <h2 id="speed-title">Small and fast</h2>
-<dl class="facts"><div><dt>9.9M</dt><dd>parameters, 40 MB per checkpoint</dd></div><div><dt>6.6 s</dt><dd>for 50 members and 10 days on one A100</dd></div><div><dt>4.5 s</dt><dd>for 50 members and 14 days on one H100</dd></div><div><dt>~170 h</dt><dd>of A100 time to train the ensemble, all stages</dd></div></dl>
+<dl class="facts"><div><dt>9.9M</dt><dd>parameters, 40 MB per checkpoint</dd></div><div><dt>11.3 s</dt><dd>for 50 members and 10 days on one A100</dd></div><div><dt>8.3 s</dt><dd>for 50 members and 14 days on one H100</dd></div><div><dt>~170 h</dt><dd>of A100 time to train the ensemble, all stages</dd></div></dl>
 <div class="race-head"><h3>A race in real time</h3><p>Fifty ten-day forecasts on one A100. Each square is one day of one member, and the clock is not sped up.</p><button class="button" id="race-again">Start again</button><span class="when" id="race-clock"></span></div>
 <div id="race"></div>
 <p class="muted">Measured on one A100 with 80 GB, each model at its fastest batch size, Loocas with our own engine. The other three are more accurate, and some use a finer grid.</p>
 <div class="figure-one">
 <div class="race-head"><h3>Size, speed and skill</h3><p>Lower left is smaller and faster. Colour and numbers show the skill: how much lower the error is than that of the IFS.</p><button class="button" id="frontier-again">Play again</button></div>
-<div class="panels"><figure><figcaption>Deterministic forecasts, RMSE against IFS-HRES</figcaption><svg id="frontier-det" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 6.4 seconds with our engine; Sonny 23.6 and 30; GraphCast 36.7 and 813; Pangu-Weather 64 and 382; ArchesWeather 339 and 84; Stormer 469 and 2,447; FuXi 3,130 and 1,394."></svg></figure>
-<figure><figcaption>Ensembles, CRPS against IFS-ENS</figcaption><svg id="frontier-ens" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 6.6 seconds with our engine; U-Cast 3,580 and 36; ArchesWeatherGen 384 and 358; GenCast 57 and 96,343."></svg></figure></div>
+<div class="panels"><figure><figcaption>Deterministic forecasts, RMSE against IFS-HRES</figcaption><svg id="frontier-det" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 11.1 seconds with our engine; Sonny 23.6 and 30; GraphCast 36.7 and 813; Pangu-Weather 64 and 382; ArchesWeather 339 and 84; Stormer 469 and 2,447; FuXi 3,130 and 1,394."></svg></figure>
+<figure><figcaption>Ensembles, CRPS against IFS-ENS</figcaption><svg id="frontier-ens" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 11.3 seconds with our engine; U-Cast 3,580 and 36; ArchesWeatherGen 384 and 358; GenCast 57 and 96,343."></svg></figure></div>
 <p class="muted">Skill is the mean over days 1 to 10 of 2020 and eight variables. <span data-preprint></span></p>
 </div>
 </div>
@@ -283,8 +283,8 @@ footer p+p{margin-top:10px}
 <p id="film-caption"></p>
 <div class="film-bar"><button id="film-play">Play</button><button id="film-back" aria-label="Previous step">←</button><button id="film-next" aria-label="Next step">→</button><input type="range" id="film-time" min="0" max="100" step="0.05" value="0" aria-label="Position in the film"><span id="film-clock"></span><button id="film-speed" aria-label="Speed of the film">1×</button></div>
 </div>
-<p class="muted">The maps, tokens, attention and gates are recorded from one real step of the released model, started on 25 June 2021 at 00 UTC. Token colours leave out the mean of each latitude. Only the code for the place on the globe is a drawing, and the three members at the end come from a separate forecast.</p>
-<details><summary>Show the design as one figure</summary><div class="figure scroll"><img src="design.png" width="1950" height="1287" loading="lazy" alt="How Loocas works. (a) One forecast step: the weather now and its change over the past 12 hours pass the input layers, an entry block, a loop of two shared blocks that runs four times, an exit block and the decoder. The new weather of each ensemble member and its change are the next input. (b) The noise layer multiplies a smooth random field, a member style, a learned strength and a gate that reads the weather. Its random field has the same pattern size everywhere on the globe, unlike noise drawn cell by cell. (c) The noise added at the four passes falls from 100 to 66, 39 and 22 percent."></div>
+<p class="muted">The maps, tokens, attention and gates are recorded from one real step of the released model, started on 25 June 2021 at 00 UTC. Token colours leave out the mean of each latitude. Only the code for the place on the globe is a drawing, and the three members at the end and the sizes of the noise in the four passes come from a separate forecast.</p>
+<details><summary>Show the design as one figure</summary><div class="figure scroll"><img src="design.png" width="1950" height="1459" loading="lazy" alt="How Loocas works. (a) One forecast step: the weather now and its change over the past 12 hours pass the input layers, an entry block, a loop that runs four times, an exit block and the decoder. The loop refines two states: one at full resolution with two convolutional blocks, and one on tokens with two Transformer blocks. The new weather of each ensemble member and its change are the next input. (b) The noise layer multiplies a smooth random field, a member style, a learned strength and a gate that reads the weather. Its random field has the same pattern size everywhere on the globe, unlike noise drawn cell by cell. (c) The noise added at the four passes falls from 100 to 62, 43 and 12 percent."></div>
 </details>
 </section>
 
@@ -309,7 +309,7 @@ footer p+p{margin-top:10px}
 <section class="stop" id="loop" data-stop="loop"><div class="plate">
 <h2>Noise in every pass</h2>
 <p>Smooth random noise enters the loop in every pass and makes the ensemble members differ. One small layer with 0.7% of the parameters does this. It reads the state of the atmosphere and decides where the noise should be strong.</p>
-<p>The globe shows the size of the noise that the trained model adds. It falls from 100% in the first pass to 66%, 39% and 22%.</p>
+<p>The globe shows the size of the noise that the trained model adds. It falls from 100% in the first pass to 62%, 43% and 12%.</p>
 <div class="dial"><div class="row"><button class="play" data-play="loop">Pause</button><span class="pair" id="passes" role="group" aria-label="Pass"></span></div></div>
 </div></section>
 
@@ -321,8 +321,8 @@ footer p+p{margin-top:10px}
 <div class="row"><span class="when" id="storm-when"></span></div>
 <div class="row muted"><label><input type="checkbox" id="with-loocas" checked><i class="key" style="background:#1d5fb8"></i>Loocas</label><label><input type="checkbox" id="with-ifs"><i class="key" style="background:#d2560f"></i>IFS-ENS</label><span><i class="key" style="background:#14263a;outline:1px solid #e6eef1"></i>Observed</span></div>
 </div>
-<div class="scroll"><table><tr><th>Mean track error, km</th><th>24 h</th><th>48 h</th><th>72 h</th><th>120 h</th></tr><tr><td><b>Loocas</b></td><td><b>77</b></td><td><b>127</b></td><td><b>232</b></td><td>787</td></tr><tr><td>IFS-ENS</td><td>92</td><td>175</td><td>280</td><td><b>772</b></td></tr></table></div>
-<p class="muted">All starts at 00 UTC for the Atlantic hurricanes of 2020, scored against IBTrACS: 74 at 24 hours, 24 at 120 hours. The grid is too coarse for the strength of a hurricane, so only the track is scored. Marco and Nana are missing from the list, because Loocas has no closed low for them.</p>
+<div class="scroll"><table><tr><th>Mean track error, km</th><th>24 h</th><th>48 h</th><th>72 h</th><th>120 h</th></tr><tr><td><b>Loocas</b></td><td><b>74</b></td><td><b>125</b></td><td><b>219</b></td><td><b>725</b></td></tr><tr><td>IFS-ENS</td><td>90</td><td>179</td><td>280</td><td>777</td></tr></table></div>
+<p class="muted">All starts at 00 UTC for the Atlantic hurricanes of 2020, scored against IBTrACS: 75 at 24 hours, 24 at 120 hours. The lead of Loocas is clear for the first three days and within chance at 120 hours. The grid is too coarse for the strength of a hurricane, so only the track is scored. Marco and Nana are missing from the list, because Loocas has no closed low for them.</p>
 </div></section>
 
 <section class="stop" id="heatwave" data-stop="heat"><div class="plate">
@@ -333,7 +333,7 @@ footer p+p{margin-top:10px}
 <div class="row"><button class="play" data-play="heat">Pause</button><input type="range" id="heat-time" min="0" max="10" step="1" value="0" aria-label="Days ahead, from ten days to the observed state"></div>
 <p class="muted" id="heat-error"></p>
 </div>
-<p>Ten days ahead, Loocas and IFS-ENS both miss the heat by about 7 °C over the land in the box. Five days ahead Loocas is 0.8 °C too cold and IFS-ENS 1.7 °C. In the hottest grid cell IFS-ENS is closer.</p>
+<p>Ten days ahead, Loocas and IFS-ENS both miss the heat by 6 to 7 °C over the land in the box. Six days ahead Loocas is 0.7 °C too cold and IFS-ENS 1.9 °C. The forecasts from the next day do not keep this lead, and both are then almost 2 °C too cold. In the hottest grid cell IFS-ENS is closer.</p>
 </div></section>
 
 </div>
@@ -362,7 +362,7 @@ uv sync
 uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors \
     --members 50 --start 2026-12-01T00 --out forecast.nc
 
-# on NVIDIA GPUs, --engine turbo is two to three times faster after the first forecast</code></pre>
+# on NVIDIA GPUs, --engine turbo is about three times faster after the first forecast</code></pre>
 <div class="links"><button class="button main" id="copy" style="cursor:pointer">Copy commands</button><a class="button" href="https://github.com/ZhanxiangHua/loocas">Open the repository</a></div>
 </section>
 
@@ -484,9 +484,9 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const globe = new Globe($("maps"), $("lines"), GLOBE);
 const playing = {weather: !calm, loop: !calm, storm: !calm, heat: !calm};
 const clock = {weather: 0, loop: 0, storm: calm ? 120 : 0, heat: calm ? 10 : 0};   // hours, passes, hours, position in the row of maps
-let truth = false, storm = Math.max(0, GLOBE.storms.findIndex(s => s.name === "Teddy")), current = "weather", drag = {lon: 0, lat: 0}, spin = 0, dirty = true;
+let truth = false, storm = Math.max(0, GLOBE.storms.findIndex(s => s.name === "Epsilon")), current = "weather", drag = {lon: 0, lat: 0}, spin = 0, dirty = true;
 const clamp = (x, low, high) => Math.max(low, Math.min(high, x)), stamp = t => new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"}) + ", " + String(new Date(t).getUTCHours()).padStart(2, "0") + " UTC";
-const HEAT_BOX = [39, 65, -136.75, -105.75], HEAT_ERROR = [-6.76, -6.16, -4.07, -2.21, -1.03, -.81, -.66, -.31, -.18, 0];     // box and errors: experiments/heatwave
+const HEAT_BOX = [39, 65, -136.75, -105.75], HEAT_ERROR = [-6.23, -6.67, -3.68, -2.23, -0.72, -1.78, -1.08, -0.6, -0.06, 0.04, 0];     // box and errors: experiments/heatwave
 
 function frameAt(hour) {                                            // position between the saved forecast steps
   const leads = GLOBE.leads; let i = 0;
@@ -619,7 +619,7 @@ place(); legend(); globe.load().then(() => { dirty = true; }); requestAnimationF
 /* ---- The opening animation ---- */
 const machine = new Machine($("machine-points"), $("machine-lines"), GLOBE);
 const PARTS = [["Weather", .03], ["Entry", .2], ["Pass 1", STEP.ring + .02], ["Pass 2", STEP.ring + LAP + .02], ["Pass 3", STEP.ring + 2 * LAP + .02], ["Pass 4", STEP.ring + 3 * LAP + .02], ["Exit", STEP.exit + .02], ["Next", .92]];
-const CAPTIONS = ["The weather now, cut into 8,192 tokens", "The entry block prepares them for the loop. It borrows the weights of block A", "Blocks A and B let every token see the whole globe", "The same two blocks again, tuned for each pass by small adapters",
+const CAPTIONS = ["The weather now, cut into 8,192 tokens", "The entry block prepares them for the loop. It borrows the weights of block A", "Tokens open into grid cells for the detail. Then A and B see the whole globe", "The same four blocks again, tuned for each pass by small adapters",
   "Noise nudges the tokens, so every member takes its own path", "The fourth pass, and still no new weights", "The exit block reads all four passes. It borrows the weights of block B", "12 hours later. The output becomes the next input"];
 let running = !calm, seen = true, rest = 0, grab = null, fade = 0;
 $("parts").insertAdjacentHTML("beforeend", PARTS.map(([name], i) => `<button data-part="${i}">${name.includes("Pass") ? `<span class="long">Pass </span>${name.slice(5)}` : name}</button>`).join(""));
@@ -633,7 +633,7 @@ function caption(text) {                                             // fade bet
 function panel() {
   const s = machine.state(), day = s.hours / 24;
   write("count-day", "Day " + (day % 1 ? day.toFixed(1) : day)); write("count-calls", String(s.blocks));
-  caption(s.done ? "14 days in 17 calls. With 50 members, this takes 4.5 seconds on one H100" : s.call === 0 ? CAPTIONS[s.part] : s.call < 3 ? "Every step runs through the same loop" : "170 block calls for 14 days, and only two blocks to store");
+  caption(s.done ? "14 days in 17 calls. With 50 members, this takes 8.3 seconds on one H100" : s.call === 0 ? CAPTIONS[s.part] : s.call < 3 ? "Every step runs through the same loop" : "578 block calls for 14 days, and only four blocks to store");
   document.querySelectorAll("[data-part]").forEach((b, i) => { const now = String(i === s.part); if (b.getAttribute("aria-current") !== now) b.setAttribute("aria-current", now); });
 }
 let before = 0;
@@ -655,7 +655,7 @@ run(running); machine.resize(); machine.load(); document.fonts.ready.then(() => 
 /* ---- The film ---- */
 const film = new Film($("film")); let filmOn = !calm, filmSeen = false, filmLast = 0, filmDrawn = -1, filmSpeed = 1;
 $("film-time").max = film.end;
-$("pipe").innerHTML = PIPE.map((name, i) => `<li class="${i > 2 && i < 9 ? "loop" : ""}${i === 3 ? " first" : ""}"><button data-part-of-film="${i}">${name}</button></li>`).join("");
+$("pipe").innerHTML = PIPE.map((name, i) => `<li class="${i > 2 && i < 10 ? "loop" : ""}${i === 3 ? " first" : ""}"><button data-part-of-film="${i}">${name}</button></li>`).join("");
 const chips = [...document.querySelectorAll("[data-part-of-film]")], goTo = n => { film.t = film.steps[clamp(n, 0, film.steps.length - 1)].start + .001; filmDrawn = -1; };
 chips.forEach((b, i) => b.onclick = () => goTo(film.steps.findIndex(s => s.part === i)));
 function playFilm(on) { filmOn = on; $("film-play").textContent = on ? "Pause" : film.t >= film.end ? "Replay" : "Play"; }
@@ -691,9 +691,9 @@ document.querySelectorAll("[data-preprint]").forEach(e => { e.innerHTML = PREPRI
 
 /* ---- Speed. Numbers of Figure 1 and Table "speed" of the paper: one A100 (80 GB), 50 ten-day forecasts ---- */
 const SPEED = {                                                      // name, million parameters, seconds, skill in percent, mark
-  det: {end: 9000, top: 18.6, engine: 6.4, models: [["Loocas", 9.9, 9.8, 12.4, "star"], ["Sonny", 23.6, 30, 5.4, "circle"], ["ArchesWeather-Mx4", 338.6, 83.6, 13.6, "up"], ["Pangu-Weather", 64, 381.6, 7.4, "diamond"], ["GraphCast", 36.7, 813.3, 15.2, "square"], ["FuXi", 3130, 1393.9, 18.6, "plus"], ["Stormer", 468.8, 2446.9, 14.9, "down"]]},
-  ens: {end: 900000, top: 10.7, engine: 6.6, models: [["Loocas", 9.9, 10, 3.3, "star"], ["U-Cast", 3580, 36.4, 10.1, "circle"], ["ArchesWeatherGen", 383.8, 357.7, 8.7, "up"], ["GenCast", 57, 96343.3, 10.7, "square"]]}};
-const RACE = [["Loocas", "9.9 million parameters", 6.6], ["U-Cast", "3,580 million parameters", 36.4], ["ArchesWeatherGen", "384 million parameters", 357.7], ["GenCast", "57 million parameters", 96343.3]];
+  det: {end: 9000, top: 18.6, engine: 11.1, models: [["Loocas", 9.9, 20.9, 12.7, "star"], ["Sonny", 23.6, 30, 5.4, "circle"], ["ArchesWeather-Mx4", 338.6, 83.6, 13.6, "up"], ["Pangu-Weather", 64, 381.6, 7.4, "diamond"], ["GraphCast", 36.7, 813.3, 15.2, "square"], ["FuXi", 3130, 1393.9, 18.6, "plus"], ["Stormer", 468.8, 2446.9, 14.9, "down"]]},
+  ens: {end: 900000, top: 10.7, engine: 11.3, models: [["Loocas", 9.9, 21.5, 6.3, "star"], ["U-Cast", 3580, 36.4, 10.1, "circle"], ["ArchesWeatherGen", 383.8, 357.7, 8.7, "up"], ["GenCast", 57, 96343.3, 10.7, "square"]]}};
+const RACE = [["Loocas", "9.9 million parameters", 11.3], ["U-Cast", "3,580 million parameters", 36.4], ["ArchesWeatherGen", "384 million parameters", 357.7], ["GenCast", "57 million parameters", 96343.3]];
 $("race").innerHTML = RACE.map(([name, size], i) => `<div class="lane${i ? "" : " ours"}"><div><b>${name}</b><small>${size}</small></div><canvas></canvas><div class="state"></div></div>`).join("");
 const lanes = [...document.querySelectorAll(".lane")].map((e, i) => ({canvas: e.querySelector("canvas"), state: e.querySelector(".state"), seconds: RACE[i][2]}));
 let raceStart = null, raceSeen = false;
@@ -710,7 +710,7 @@ function raceFrame(now) {
       l.drawn = filled; l.rounds = rounds;
     }
     const left = l.seconds - t;
-    const text = !i ? (rounds ? `${rounds} × done<small>6.6 s each</small>` : `${Math.max(0, left).toFixed(1)} s to go`) : left <= 0 ? `Done<small>in ${l.seconds.toFixed(0)} s</small>` : l.seconds > 3600 ? `Done ${arrival((l.from || Date.now()) + l.seconds * 1000)}<small>${(100 * part).toFixed(3)}% so far</small>` : `${left < 60 ? left.toFixed(0) + " s" : minutes(left) + " min"} to go<small>${(100 * part).toFixed(part < .1 ? 1 : 0)}% so far</small>`;
+    const text = !i ? (rounds ? `${rounds} × done<small>11.3 s each</small>` : `${Math.max(0, left).toFixed(1)} s to go`) : left <= 0 ? `Done<small>in ${l.seconds.toFixed(0)} s</small>` : l.seconds > 3600 ? `Done ${arrival((l.from || Date.now()) + l.seconds * 1000)}<small>${(100 * part).toFixed(3)}% so far</small>` : `${left < 60 ? left.toFixed(0) + " s" : minutes(left) + " min"} to go<small>${(100 * part).toFixed(part < .1 ? 1 : 0)}% so far</small>`;
     if (l.text !== text) { l.text = text; l.state.innerHTML = text; }
   });
 }
@@ -722,7 +722,7 @@ sizeLanes(); addEventListener("resize", sizeLanes);
 const opened = performance.now();
 function runSpeed(now) {
   requestAnimationFrame(runSpeed); if (raceSeen) raceFrame(performance.now());
-  if (seen) { const rounds = (performance.now() - opened) / 6600; write("ticker", String(Math.floor(rounds))); write("ticker-word", Math.floor(rounds) === 1 ? "ensemble" : "ensembles"); $("ticker-bar").style.transform = `scaleX(${(rounds % 1).toFixed(3)})`; }
+  if (seen) { const rounds = (performance.now() - opened) / 11300; write("ticker", String(Math.floor(rounds))); write("ticker-word", Math.floor(rounds) === 1 ? "ensemble" : "ensembles"); $("ticker-bar").style.transform = `scaleX(${(rounds % 1).toFixed(3)})`; }
 }
 requestAnimationFrame(runSpeed);
 
