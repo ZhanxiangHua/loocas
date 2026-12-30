@@ -44,30 +44,36 @@ pays off when one Python process makes many forecasts, as in `loocas evaluate` o
 
 ## Results
 
-ERA5 as truth, year 2020, 732 starts (00 and 12 UTC), WeatherBench grid of 240 × 121 points, 19 variables (wind speeds are not counted, because they follow from the wind components). The other scores are the official
-WeatherBench files. Each cell shows on how many variables Loocas has the smaller error, and in brackets the mean difference of the error
-(negative means that Loocas is better).
+ERA5 as truth, year 2020, 732 starts (00 and 12 UTC), WeatherBench grid of 240 × 121 points, 19 variables (wind speeds are not counted, because they follow from the wind components). The other models are
+those of Figure 1 of the paper, ordered by size. Their scores are the official WeatherBench files, except for U-Cast, Sonny and Stormer, whose released weights we ran and scored ourselves
+([how](experiments/other_eval/README.md)). Each cell shows on how many variables Loocas has the smaller error, and in brackets the mean difference of the error.
+**Negative means that Loocas is better.**
 
 <!-- RESULTS -->
 Ensemble, 50 members, CRPS:
 
-| Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
-|:--|--:|--:|--:|--:|--:|--:|
-| IFS-ENS | 15 of 19 (-7.0%) | 19 of 19 (-6.1%) | 19 of 19 (-5.1%) | 19 of 19 (-4.4%) | 19 of 19 (-3.0%) | 19 of 19 (-1.8%) |
-| GenCast | 0 of 19 (+14.8%) | 0 of 19 (+5.1%) | 0 of 19 (+3.3%) | 0 of 19 (+2.0%) | 0 of 19 (+1.0%) | 0 of 19 (+0.8%) |
-| NeuralGCM-ENS | 9 of 15 (-1.9%) | 6 of 15 (+1.1%) | 0 of 15 (+1.7%) | 1 of 15 (+1.2%) | 1 of 15 (+0.7%) | 5 of 15 (+0.1%) |
-| Sonny-ENS | 3 of 19 (+4.1%) | 3 of 19 (+2.9%) | 2 of 19 (+2.4%) | 2 of 19 (+1.8%) | 2 of 19 (+0.9%) | 3 of 19 (+0.2%) |
+| Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 |
+|:--|--:|--:|--:|--:|--:|
+| IFS-ENS | 15 of 19 (-7.0%) | 19 of 19 (-6.1%) | 19 of 19 (-5.1%) | 19 of 19 (-4.4%) | 19 of 19 (-3.0%) |
+| GenCast | 0 of 19 (+14.8%) | 0 of 19 (+5.1%) | 0 of 19 (+3.3%) | 0 of 19 (+2.0%) | 0 of 19 (+1.0%) |
+| ArchesWeatherGen | 2 of 19 (+4.9%) | 2 of 19 (+2.6%) | 0 of 19 (+2.0%) | 0 of 19 (+1.4%) | 0 of 19 (+1.0%) |
+| U-Cast | 0 of 19 (+12.3%) | 0 of 19 (+5.2%) | 0 of 19 (+3.5%) | 0 of 19 (+2.4%) | 1 of 19 (+1.0%) |
 
 Deterministic forecast, RMSE:
 
-| Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
-|:--|--:|--:|--:|--:|--:|--:|
-| IFS-HRES | 19 of 19 (-11.9%) | 19 of 19 (-11.6%) | 19 of 19 (-12.4%) | 19 of 19 (-13.3%) | 19 of 19 (-12.9%) | – |
-| IFS-ENS mean | 16 of 19 (-7.5%) | 17 of 19 (-3.9%) | 9 of 19 (+0.5%) | 0 of 19 (+5.7%) | 0 of 19 (+13.2%) | 0 of 19 (+18.7%) |
-| GraphCast | 1 of 19 (+14.7%) | 0 of 19 (+5.9%) | 0 of 19 (+2.5%) | 16 of 19 (-0.6%) | 17 of 19 (-3.0%) | – |
-| Pangu-Weather | 4 of 19 (+0.8%) | 18 of 19 (-2.6%) | 19 of 19 (-5.8%) | 19 of 19 (-8.4%) | 19 of 19 (-9.9%) | – |
-| Stormer | 10 of 19 (-0.7%) | 8 of 19 (-0.5%) | 5 of 19 (+0.6%) | 2 of 19 (+3.1%) | 0 of 19 (+7.8%) | 0 of 19 (+12.7%) |
+| Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 |
+|:--|--:|--:|--:|--:|--:|
+| IFS-HRES | 19 of 19 (-11.9%) | 19 of 19 (-11.6%) | 19 of 19 (-12.4%) | 19 of 19 (-13.3%) | 19 of 19 (-12.9%) |
+| Sonny | 18 of 19 (-10.0%) | 19 of 19 (-11.0%) | 19 of 19 (-10.2%) | 19 of 19 (-7.7%) | 18 of 19 (-2.1%) |
+| GraphCast | 1 of 19 (+14.7%) | 0 of 19 (+5.9%) | 0 of 19 (+2.5%) | 16 of 19 (-0.6%) | 17 of 19 (-3.0%) |
+| Pangu-Weather | 4 of 19 (+0.8%) | 18 of 19 (-2.6%) | 19 of 19 (-5.8%) | 19 of 19 (-8.4%) | 19 of 19 (-9.9%) |
+| ArchesWeather-Mx4 | 8 of 19 (+2.7%) | 8 of 19 (+0.5%) | 16 of 19 (-1.3%) | 14 of 19 (-0.7%) | 0 of 19 (+3.1%) |
+| Stormer | 7 of 19 (+0.2%) | 9 of 19 (-0.5%) | 4 of 19 (+0.9%) | 2 of 19 (+3.0%) | 0 of 19 (+7.0%) |
+| FuXi | 0 of 12 (+11.2%) | 0 of 12 (+4.4%) | 0 of 12 (+1.1%) | 0 of 12 (+8.4%) | 0 of 12 (+12.3%) |
 <!-- /RESULTS -->
+
+The official file of FuXi has neither humidity nor the 700 hPa level, so it is compared on 12 variables. As in Figure 1, two ensembles with a lower mean CRPS than Loocas are left out: Sonny-ENS,
+whose weights are not public, and NeuralGCM-ENS, a hybrid with a numerical solver. The [project page](https://zhanxianghua.github.io/loocas/#results) shows both.
 
 ERA5 as truth favors models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was only used for the final scores. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
 A deterministic forecast that is trained for low RMSE becomes smoother with lead time, which helps its RMSE; keep that in mind for the second table.
