@@ -5,8 +5,10 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Code license](https://img.shields.io/badge/Code-Apache_2.0-blue.svg)](LICENSE)
 [![Weights license](https://img.shields.io/badge/Weights-CC_BY--NC--SA_4.0-lightgrey.svg)](LICENSE-WEIGHTS)
-[![Project page](https://img.shields.io/badge/Project-page-257de0.svg)](https://zhanxianghua.github.io/loocas/)
-<!-- arXiv: replace XXXX.XXXXX twice in the next line with the number of the paper -->
+
+<!-- arXiv: replace XXXX.XXXXX twice in the second badge below with the number of the paper -->
+
+[![Project page](https://img.shields.io/badge/Project-page-orange.svg)](https://zhanxianghua.github.io/loocas/)
 [![arXiv](https://img.shields.io/badge/arXiv-XXXX.XXXXX-b31b1b.svg)](https://doi.org/10.48550/arXiv.XXXX.XXXXX)
 
 ![Size, speed and skill of Loocas and other learned weather models](docs/frontier.png)
@@ -184,11 +186,6 @@ the full training has not been repeated with the cleaned-up code. Checkpoint cho
 `git show 4827b7e:checkpoints/loocas-rollout.safetensors > checkpoints/attention-only-rollout.safetensors`.
 
 **The experiments of the paper.** Every experiment has a folder with scripts, commands and results, see [experiments](experiments).
-
-## Limits
-
-The grid of 1.4° cannot resolve fronts, tropical cyclone cores or local extremes, and there is no precipitation. The model was trained
-on ERA5 and tested from ERA5 states, not from an operational analysis. Loocas is research software and not meant for safety decisions.
 
 ## Sources
 
