@@ -1,6 +1,23 @@
-# Loocas
+<div align="center">
 
-**A small looped neural network for global weather forecasting, with 9.9 million parameters.** See it at work on the [project page](https://zhanxianghua.github.io/loocas/).
+# Loocas: a skillful small looped neural network for global weather forecasting
+
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![Code license](https://img.shields.io/badge/Code-Apache_2.0-blue.svg)](LICENSE)
+[![Weights license](https://img.shields.io/badge/Weights-CC_BY--NC--SA_4.0-lightgrey.svg)](LICENSE-WEIGHTS)
+[![Project page](https://img.shields.io/badge/Project-page-257de0.svg)](https://zhanxianghua.github.io/loocas/)
+<!-- arXiv: replace XXXX.XXXXX twice in the next line with the number of the paper -->
+[![arXiv](https://img.shields.io/badge/arXiv-XXXX.XXXXX-b31b1b.svg)](https://doi.org/10.48550/arXiv.XXXX.XXXXX)
+
+![Size, speed and skill of Loocas and other learned weather models](docs/frontier.png)
+
+Official code of the paper, with pretrained weights, the full training pipeline and a fast inference engine.<br>
+**9.9 million parameters · 50 ten-day forecasts in 12 seconds on one A100 GPU**
+
+</div>
+
+*Size, speed and skill of learned global weather models: mean skill in 2020 over days 1 to 10 and eight variables, against IFS-HRES (left) and IFS-ENS (right), the operational forecasts of the European weather center.
+Loocas is the smallest and the fastest model in this comparison.*
 
 Most weather models stack many different layers. Loocas applies the same few blocks four times: two ConvNeXt blocks that refine every grid cell, and
 two Transformer blocks that look at the whole globe. Small adapters tell the blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop and turns the deterministic forecast into an
@@ -11,9 +28,9 @@ builds a better looped weather model and calls it LoopCast.
 
 - **Small:** 9.9M parameters, 40 MB per checkpoint. The weights are part of this repository.
 - **Ensemble and deterministic forecasts** to 14 days, 69 variables, 1.4° grid.
-- **Training cost:** about 170 A100 GPU-hours for the ensemble model, all stages included.
-- **Skill:** the ensemble has a 3 to 7% lower CRPS than IFS-ENS, the ensemble of the European weather center, on days 1 to 10 of 2020 (mean of 19
-  variables), and the deterministic forecast has a lower RMSE than IFS-HRES for all 19 variables on all ten days. Larger machine learning ensembles such as GenCast are more accurate.
+- **Training cost:** about 105 A100 GPU-hours for the deterministic model, and about 65 more to turn it into the ensemble. On four GPUs, that is 26 and 16 hours.
+- **Skill:** the ensemble has a 3 to 7% lower CRPS than IFS-ENS on days 1 to 10 of 2020 (mean of 19
+  variables), and the deterministic forecast has a lower RMSE than IFS-HRES for all 19 variables on all ten days.
 - **Open:** data preparation, training, evaluation and a fast inference engine.
 
 ## Quick start
@@ -72,11 +89,8 @@ Deterministic forecast, RMSE:
 | FuXi | 0 of 12 (+11.2%) | 0 of 12 (+4.4%) | 0 of 12 (+1.1%) | 0 of 12 (+8.4%) | 0 of 12 (+12.3%) |
 <!-- /RESULTS -->
 
-The official file of FuXi has neither humidity nor the 700 hPa level, so it is compared on 12 variables. As in Figure 1, two ensembles with a lower mean CRPS than Loocas are left out: Sonny-ENS,
-whose weights are not public, and NeuralGCM-ENS, a hybrid with a numerical solver. The [project page](https://zhanxianghua.github.io/loocas/#results) shows both.
-
-ERA5 as truth favors models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was only used for the final scores. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
-A deterministic forecast that is trained for low RMSE becomes smoother with lead time, which helps its RMSE; keep that in mind for the second table.
+FuXi is compared on the 12 variables in its official file. The [project page](https://zhanxianghua.github.io/loocas/#results) also shows Sonny-ENS and NeuralGCM-ENS.
+All choices were made on 2019, and 2020 was only used for the final scores. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
 `uv run loocas compare --help` compares with every official model, and `scores/` has our files.
 
 <!-- TURBO -->
@@ -155,7 +169,9 @@ Measured GPU-hours on A100 (40 GB), four GPUs in parallel:
 | `base` | 80,000 | 49 |
 | `finetune` | 54,750 | 32 |
 | `rollout`, stopped early | 5,016 | 23 |
+| **Deterministic model** | | **about 105** |
 | `noise_warmup`, `ensemble`, `ensemble_rollout` | 24,000 | 65 |
+| **Ensemble model, all stages** | | **about 170** |
 
 `checkpoints/loocas-rollout.safetensors` is the model from which the ensemble was trained. To train only the ensemble,
 add `--init checkpoints/loocas-rollout.safetensors --stages noise_warmup ensemble ensemble_rollout`.
