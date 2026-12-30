@@ -194,7 +194,7 @@ ax.plot([20, 534], [top + 216, top + 216], color="#cfd6de", lw=0.7)
 globe(20, top + 226, 84, white, DIVERGING, -2.6, 2.6, coast=None, cells=True)
 globe(290, top + 226, 84, data["field"], DIVERGING, -2.6, 2.6, coast=None)
 text(114, top + 242, "Cell-by-cell noise", 7.8, ha="left", bold=True)
-text(114, top + 278, "neighbours are unrelated,\nand the pattern shrinks\ntowards the poles", 7.2, SOFT, ha="left")
+text(114, top + 278, "neighbors are unrelated,\nand the pattern shrinks\ntoward the poles", 7.2, SOFT, ha="left")
 text(384, top + 242, "Loocas", 7.8, RUST, ha="left", bold=True)
 text(384, top + 278, "nearby points are similar,\nwith the same pattern size\nin km everywhere", 7.2, SOFT, ha="left")
 
