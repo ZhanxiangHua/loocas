@@ -20,9 +20,12 @@ sys.path.insert(0, str(ROOT / "experiments/noise_ablation"))
 import variants  # noqa: E402
 
 T0 = torch.tensor([438288.0], dtype=torch.float64)
-COMMANDS = ["loop_ablation/train.py", "loop_ablation/evaluate.py", "convnext_loop/train.py", "convnext_loop/evaluate.py", "convnext_loop/precision_check.py", "convnext_loop/compare_days.py", "noise_ablation/train.py", "noise_ablation/evaluate.py", "heatwave/run.py", "cyclones/run.py",
-            "other_eval/timing.py", "other_eval/skill.py", "other_eval/skill_inputs.py", "paper_figures/make_figures.py", "paper_figures/make_design.py",
-            "paper_figures/design_data.py", "paper_figures/appendix.py", "paper_figures/appendix_data.py", "paper_figures/maps_data.py", "engine_speed/run.py"]
+COMMANDS = ["loop_ablation/train.py", "loop_ablation/evaluate.py", "convnext_loop/train.py", "convnext_loop/evaluate.py", "convnext_loop/cost.py",
+            "convnext_loop/precision_check.py", "convnext_loop/compare_days.py", "noise_ablation/train.py", "noise_ablation/evaluate.py",
+            "heatwave/run.py", "cyclones/run.py", "other_eval/timing.py", "other_eval/skill.py", "other_eval/skill_inputs.py",
+            "paper_figures/make_figures.py", "paper_figures/make_design.py", "paper_figures/design_data.py", "paper_figures/appendix.py",
+            "paper_figures/appendix_data.py", "paper_figures/maps_data.py", "paper_figures/model_numbers.py", "paper_figures/text_numbers.py",
+            "engine_speed/run.py"]    # engine_speed/kernels.py needs Triton, which only the GPU version of PyTorch has
 
 
 class TestCommands(unittest.TestCase):

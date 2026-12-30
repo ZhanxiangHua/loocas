@@ -157,8 +157,11 @@ add `--init checkpoints/loocas-rollout.safetensors --stages noise_warmup ensembl
 This repository is a cleaned-up version of our research code. Model, losses, schedules and optimiser were checked against the original, but
 the full training has not been repeated with the cleaned-up code. Checkpoint choice is simpler here: one score on 23 variables in every stage.
 
-**The first version.** Until December 2026, Loocas had attention blocks only. The loop study and the noise study use that network. Its weights are in the
-history of this repository, its files still load, and [configs/attention_only.yaml](configs/attention_only.yaml) has its training stages.
+**The first version.** Until December 2026, Loocas had attention blocks only. The loop study and the noise study use that network. Its files still load, and
+[configs/attention_only.yaml](configs/attention_only.yaml) has its training stages. Its weights are in the history of this repository, for example
+`git show 4827b7e:checkpoints/loocas-rollout.safetensors > checkpoints/attention-only-rollout.safetensors`.
+
+**The experiments of the paper.** Every experiment has a folder with scripts, commands and results, see [experiments](experiments).
 
 ## Limits
 

@@ -22,7 +22,8 @@ python experiments/paper_figures/design_data.py checkpoints/loocas-ensemble.safe
 uv run --with matplotlib python experiments/paper_figures/make_design.py runs/figures/design_data.npz figures/design.pdf
 ```
 
-`model_numbers.py CHECKPOINT` prints the parameters by part and how much every pass changes the shared weights (CPU).
+Two scripts print the numbers that the text quotes, both on a CPU: `model_numbers.py CHECKPOINT` the parameters by part, how much every pass changes the
+shared weights and how far the noise fields reach, and `text_numbers.py` the scores.
 
 `appendix.py` draws the figures and tables of the appendix. It needs the same files and the folder `--more-dir`:
 

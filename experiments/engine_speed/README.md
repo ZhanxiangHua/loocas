@@ -19,4 +19,13 @@ from 2,300 to 240 MHz and took twice as long.
 python experiments/engine_speed/run.py checkpoints/loocas-ensemble.safetensors data/era5 --out experiments/engine_speed/results/a100.json
 ```
 
-The memory that the script prints is higher than the 5.8 GB of one forecast, because it keeps the recorded graphs of several batch sizes.
+`kernels.py` times single operations against PyTorch: attention, and the two parts of a ConvNeXt block. The attention times in the paper are from the
+development version of the engine.
+
+```bash
+python experiments/engine_speed/kernels.py --members 25 --out experiments/engine_speed/results/a100_kernels.json      # V100: --members 17
+```
+
+That both engines have the same scores was tested with `loocas evaluate --every 4 --members 50`, once with `--engine turbo` and once without.
+
+The memory that `run.py` prints is higher than the 5.8 GB of one forecast, because it keeps the recorded graphs of several batch sizes.

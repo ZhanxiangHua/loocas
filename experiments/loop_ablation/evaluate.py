@@ -61,6 +61,8 @@ def main() -> None:
     if world > 1:
         dist.init_process_group("nccl")
     model, norm, flat = load(a.run, device)
+    if model.config.grid_state_channels and max(a.loops) > model.config.loops:
+        p.error(f"a model with a full-resolution state has filters for {model.config.loops} passes only, use --loops {model.config.loops}")
     store, steps, out = ERA5Store(a.data_dir, [VALIDATION_YEAR - 1, VALIDATION_YEAR]), steps_to(240), a.out or a.run
     data = RolloutWindows(store, 240, spread_starts(store, VALIDATION_YEAR, a.starts, 240))
     loops, rmse, power, table = [model.config.loops] if flat else a.loops, [], [], {}

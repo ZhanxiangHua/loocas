@@ -139,24 +139,31 @@ class LoopNoise(nn.Module):
         init_weight(self.style_proj.weight)
         nn.init.ones_(self.style_proj.bias)
         init_weight(self.gate_down.weight)
-        for p in (self.depth_gain, self.step_gain.weight, self.gate_down.bias, self.gate_up.weight, self.gate_up.bias):    # start without any effect
+        # start without any effect
+        for p in (self.depth_gain, self.step_gain.weight, self.gate_down.bias, self.gate_up.weight, self.gate_up.bias):
             nn.init.zeros_(p)
 
     def draw(self, members: int, starts: int, paired: bool, generator: Optional[torch.Generator], dtype: torch.dtype) -> Tuple[torch.Tensor, torch.Tensor]:
         """Noise for one forecast step: fields (components, members * starts, tokens, channels) and style vectors."""
-        fields = [self.noise(members, starts, self.channels, paired, generator).flatten(0, 1).flatten(2).transpose(1, 2) for _ in range(self.components)]
+        fields = [self.noise(members, starts, self.channels, paired, generator).flatten(0, 1).flatten(2).transpose(1, 2)
+                  for _ in range(self.components)]
         style = draw_style(self.style_dim, members, starts, paired, fields[0].device, generator)
         return torch.stack(fields).to(dtype=dtype), style.to(dtype=dtype)
 
     def forward(self, state: torch.Tensor, weights_at_depth: torch.Tensor, step_days: torch.Tensor, fields: torch.Tensor, style: torch.Tensor) -> torch.Tensor:
         """What to add to `state` (B, N, width) at this pass. `step_days`: step length in days, (B, 1)."""
         dtype = state.dtype
-        mix = F.softmax(torch.einsum("k,kb->b", weights_at_depth.to(self.component_logits.dtype), self.component_logits), dim=0) * self.strength
+        # random field: the mixture of the three draws for this depth, brought from 32 to d channels
+        logits = torch.einsum("k,kb->b", weights_at_depth.to(self.component_logits.dtype), self.component_logits)
+        mix = F.softmax(logits, dim=0) * self.strength
         lifted = self.noise_proj(torch.einsum("b,btnc->tnc", mix.to(dtype=fields.dtype), fields))
+        # member style: one factor per channel
         style = self.style_proj(style).unsqueeze(1).to(dtype=dtype)
-        gain = torch.einsum("k,kd->d", weights_at_depth.to(self.depth_gain.dtype), self.depth_gain).view(1, 1, -1) + self.step_gain(step_days.to(dtype=self.step_gain.weight.dtype)).unsqueeze(1)
-        # The variance of the noise grows in proportion to the step length, as in a random walk.
+        # learned strength for this depth and step length; the variance also grows in proportion to the step length, as in a random walk
+        gain = torch.einsum("k,kd->d", weights_at_depth.to(self.depth_gain.dtype), self.depth_gain).view(1, 1, -1)
+        gain = gain + self.step_gain(step_days.to(dtype=self.step_gain.weight.dtype)).unsqueeze(1)
         gain = gain.to(dtype=dtype) * torch.sqrt(step_days.float().clamp_min(1e-3)).unsqueeze(-1).to(dtype=dtype)
+        # state gate between 0 and 2: more or less noise, depending on the weather
         gate = 1.0 + torch.tanh(self.gate_up(F.silu(self.gate_down(self.gate_norm(state)))))
         return (self.factor * lifted.to(dtype=dtype)) * style * gain * gate.to(dtype=dtype)
 
@@ -182,7 +189,8 @@ class GridNoise(nn.Module):
         init_weight(self.style_proj.weight)
         nn.init.ones_(self.style_proj.bias)
         init_weight(self.gate_down.weight)
-        for p in (self.gain, self.step_gain.weight, self.gate_down.bias, self.gate_up.weight, self.gate_up.bias):          # start without any effect
+        # start without any effect
+        for p in (self.gain, self.step_gain.weight, self.gate_down.bias, self.gate_up.weight, self.gate_up.bias):
             nn.init.zeros_(p)
 
     def draw(self, members: int, starts: int, paired: bool, generator: Optional[torch.Generator], dtype: torch.dtype) -> Tuple[torch.Tensor, torch.Tensor]:

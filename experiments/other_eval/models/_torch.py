@@ -23,10 +23,10 @@ class Placeholder:
     """Stands for any object in a checkpoint that is not a tensor, such as an optimizer class."""
 
     def __init__(self, *args, **kwargs):
-        pass
+        """Accept anything."""
 
     def __setstate__(self, state):
-        pass
+        """Forget the content."""
 
 
 def load_tensors(path) -> dict:

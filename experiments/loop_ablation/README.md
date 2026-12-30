@@ -24,13 +24,17 @@ torchrun --standalone --nproc_per_node=4 experiments/loop_ablation/evaluate.py r
 bash experiments/loop_ablation/run_all.sh data/era5 runs/loop 5.7     # all runs of two epochs in order of importance; the number is the hours left in the job
 ```
 
-The same script tests a complete model with other numbers of passes, here the main model before and after its training at K = 4:
+The same script tests a complete model with other numbers of passes, here the first version of Loocas before and after its training at K = 4.
+`base_refine` is a stage of `configs/attention_only.yaml`; the other model is in the history of this repository:
 
 ```bash
+git show 4827b7e:checkpoints/loocas-rollout.safetensors > checkpoints/attention-only-rollout.safetensors
+torchrun --standalone --nproc_per_node=4 -m loocas.training.train --config configs/attention_only.yaml --precision bf16 --no-compile \
+    --stages base base_refine --data-dir data/era5 --out-dir runs/attention_only
 E="torchrun --standalone --nproc_per_node=4 experiments/loop_ablation/evaluate.py"
-$E runs/loocas/base_refine.safetensors --out runs/loop/base_full --data-dir data/era5         # end of the stage `base_refine`
-$E checkpoints/loocas-rollout.safetensors --out runs/loop/after_k4 --data-dir data/era5
+$E runs/attention_only/base_refine.safetensors --out runs/loop/base_full --data-dir data/era5         # end of the stage `base_refine`
+$E checkpoints/attention-only-rollout.safetensors --out runs/loop/after_k4 --data-dir data/era5
 ```
 
-**Result for the main model:** trained with random K, it works with any K from 3 to 10, and more than 4 passes gain at most 0.4%. After training
+**Result for the complete model:** trained with random K, it works with any K from 3 to 10, and more than 4 passes gain at most 0.4%. After training
 at K = 4 it is 7% better at K = 4, partly because that training included forecasts of several days, and works at no other K.

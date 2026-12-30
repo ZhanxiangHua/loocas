@@ -1,6 +1,11 @@
 # Ablation of the noise layer
 
-The networks of this study are the first version of Loocas, with attention blocks only (`configs/attention_only.yaml`).
+The networks of this study are the first version of Loocas, with attention blocks only (`configs/attention_only.yaml`). They start from its deterministic
+model, which is in the history of this repository; the file with the same name in `checkpoints/` is the new model and does not fit:
+
+```bash
+git show 4827b7e:checkpoints/loocas-rollout.safetensors > checkpoints/attention-only-rollout.safetensors
+```
 
 **Question:** which parts of the noise layer does the ensemble need?
 
@@ -19,7 +24,7 @@ with a few updates, but not run in full, so expect small differences. There is o
 chance.
 
 ```bash
-D="--data-dir data/era5 --init checkpoints/loocas-rollout.safetensors"
+D="--data-dir data/era5 --init checkpoints/attention-only-rollout.safetensors"
 RUN="torchrun --standalone --nproc_per_node=4 experiments/noise_ablation"
 for v in released no_gate three_scales three_scales+memory; do $RUN/train.py --variant $v $D --out-dir runs/noise/$v; done
 for v in three_scales+memory three_scales+memory+per_cell; do $RUN/train.py --short --variant $v $D --out-dir runs/noise_short/$v; done

@@ -73,6 +73,8 @@ def main() -> None:
     p.add_argument("--starts", type=int, default=64)
     p.add_argument("--members", type=int, default=16)
     a = p.parse_args()
+    if a.starts < BLOCKS:
+        p.error(f"--starts must be at least {BLOCKS}, one for each block")
     rank, world, local = (int(os.environ.get(k, d)) for k, d in (("RANK", 0), ("WORLD_SIZE", 1), ("LOCAL_RANK", 0)))
     todo = [r for r in a.runs if not (r / "scores.npz").exists()]
     if todo:

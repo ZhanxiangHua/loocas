@@ -1,7 +1,9 @@
 """Trains the ensemble with a changed noise layer: which parts of the noise layer are needed?
 
     torchrun --standalone --nproc_per_node=4 experiments/noise_ablation/train.py --variant no_gate \\
-        --data-dir data/era5 --init checkpoints/loocas-rollout.safetensors --out-dir runs/noise/no_gate
+        --data-dir data/era5 --init checkpoints/attention-only-rollout.safetensors --out-dir runs/noise/no_gate
+
+README.md says how to get this starting model, the first version of Loocas.
 
 Every variant (see variants.py) starts from the same deterministic model, with the same seed, data order and settings: the three ensemble
 stages of configs/loocas.yaml, shortened to 1,000 + 5,000 + 2,000 updates, or to 300 + 200 + 100 with --short. The same command continues
@@ -72,6 +74,7 @@ def main() -> None:
     stages = released.load_stages(config, (SHORT if a.short else LONG) + a.set)
     stages.pop("network")
     trainer = Trainer(a, stages)
+    assert not trainer.model.config.grid_state_channels, "this study needs the first version of Loocas, see README.md"
     if trainer.rank == 0:
         about = {"variant": a.variant, "seed": a.seed, "init": str(a.init), "stages": {s: trainer.stages[s] for s in STAGES}}
         (a.out_dir / "run.json").write_text(json.dumps(about, indent=1))

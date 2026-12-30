@@ -84,7 +84,8 @@ class SphereRoPE(nn.Module):
         zonal = np.array([1, 2, 3, 4, 6, 8, 12, 16], dtype=np.float64)
         meridional = np.array([1, 2, 4, 6, 8, 12, 16, 24], dtype=np.float64)
         shape = (height, width, 8)
-        theta = np.concatenate([np.broadcast_to((lat[:, None] * meridional)[:, None, :], shape), np.broadcast_to((lon[:, None] * zonal)[None], shape)], axis=-1)
+        theta_lat, theta_lon = (lat[:, None] * meridional)[:, None, :], (lon[:, None] * zonal)[None]
+        theta = np.concatenate([np.broadcast_to(theta_lat, shape), np.broadcast_to(theta_lon, shape)], axis=-1)
         theta = theta.reshape(height * width, 16)
         # one table for the cosines, one for the sines
         for name, f in (("cos", np.cos), ("sin", np.sin)):
@@ -180,12 +181,15 @@ class Block(nn.Module):
         self.qkv, self.attention_out = nn.Linear(width, 3 * width), nn.Linear(width, width)
         self.q_norm, self.k_norm = nn.RMSNorm(self.head_dim, eps=1e-6), nn.RMSNorm(self.head_dim, eps=1e-6)
         self.ffn_in, self.ffn_out = nn.Linear(width, 2 * ffn_width), nn.Linear(ffn_width, width)
+        # scale and shift of the hidden features for every row of latitude
         self.latitude_scale = nn.Parameter(torch.zeros(1, height, 1, ffn_width))
         self.latitude_shift = nn.Parameter(torch.zeros(1, height, 1, ffn_width))
         self.modulation = LowRankAdaLN(width, modulation_rank, 6 * width)
+        # used by `loop_pass` only: gates for every token, corrections for every pass, and the share of the first keys and values
         self.token_gate, self.condition_gate = nn.Linear(width, 2), nn.Linear(width, 2, bias=False)
-        self.lora_qkv, self.lora_attention_out = DepthLoRA(width, 3 * width, lora_rank, centers), DepthLoRA(width, width, lora_rank, centers)
-        self.lora_ffn_in, self.lora_ffn_out = DepthLoRA(width, 2 * ffn_width, lora_rank, centers), DepthLoRA(ffn_width, width, lora_rank, centers)
+        lora = lambda in_dim, out_dim: DepthLoRA(in_dim, out_dim, lora_rank, centers)
+        self.lora_qkv, self.lora_attention_out = lora(width, 3 * width), lora(width, width)
+        self.lora_ffn_in, self.lora_ffn_out = lora(width, 2 * ffn_width), lora(ffn_width, width)
         self.kv_anchor = nn.Parameter(torch.full((len(centers), 2), -2.2))   # sigmoid(-2.2) = 0.1: a weak anchor at first
 
     def reset(self) -> None:
@@ -224,12 +228,19 @@ class Block(nn.Module):
 
     def _run(self, x: torch.Tensor, modulation: torch.Tensor, weights: Tuple[torch.Tensor, ...], gates: Tuple, rope: SphereRoPE,
              first: Optional[KeyValue] = None, anchor: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, KeyValue]:
-        """The block itself: normalise, modulate, transform, normalise, gate, add; first attention, then feed-forward."""
+        """The block itself: normalise, modulate, transform, normalise, gate, add; first attention, then feed-forward.
+
+        modulation  (B, 6 d) shift, scale and gate for each half, from the conditioning vector
+        weights     the four weight matrices, already adapted to this pass
+        gates       a factor for every token for each half, or 1
+        """
         shift_a, scale_a, gate_a, shift_f, scale_f, gate_f = modulation.chunk(6, dim=1)
         w_qkv, w_attention_out, w_ffn_in, w_ffn_out = weights
         width = x.shape[-1]
+        # attention: every token reads the whole globe
         h, kv = self._attention(modulate(F.layer_norm(x, (width,), eps=1e-6), shift_a, scale_a), w_qkv, w_attention_out, rope, first, anchor)
         x = x + gates[0] * gate_a.unsqueeze(1) * rms_norm(h)
+        # feed-forward: every token by itself
         h = self._feed_forward(modulate(F.layer_norm(x, (width,), eps=1e-6), shift_f, scale_f), w_ffn_in, w_ffn_out)
         return x + gates[1] * gate_f.unsqueeze(1) * rms_norm(h), kv
 
@@ -237,7 +248,7 @@ class Block(nn.Module):
                   first: Optional[KeyValue] = None) -> Tuple[torch.Tensor, KeyValue]:
         """One pass of the loop at `depth`. `first`: keys and values of the first pass (None during the first pass itself)."""
         modulation = self.modulation(c)
-        gates = (2.0 * torch.sigmoid(self.token_gate(x) + self.condition_gate(c).unsqueeze(1))).chunk(2, dim=-1)
+        gates = (2.0 * torch.sigmoid(self.token_gate(x) + self.condition_gate(c).unsqueeze(1))).chunk(2, dim=-1)    # between 0 and 2
         weights = (self.lora_qkv.merged(self.qkv.weight, depth), self.lora_attention_out.merged(self.attention_out.weight, depth),
                    self.lora_ffn_in.merged(self.ffn_in.weight, depth), self.lora_ffn_out.merged(self.ffn_out.weight, depth))
         anchor = None

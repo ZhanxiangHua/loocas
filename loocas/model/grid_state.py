@@ -49,19 +49,28 @@ class ConvBlock(nn.Module):
         self.modulation.reset()
 
     def forward(self, x: torch.Tensor, c: torch.Tensor, r: int) -> torch.Tensor:
-        """(B, H, W, C) -> same shape, in pass r."""
+        """(B, H, W, C) -> same shape, in pass r. `c`: conditioning vector (B, d)."""
         shift, scale, gate = self.modulation(c)[:, None, None].chunk(3, dim=-1)
-        h = F.conv2d(sphere_pad(x.permute(0, 3, 1, 2), 3), self.kernels[r].to(dtype=x.dtype), groups=x.shape[-1]).permute(0, 2, 3, 1)
+        # exchange between neighbouring cells, every channel by itself, with the filters of this pass
+        padded = sphere_pad(x.permute(0, 3, 1, 2), 3)
+        h = F.conv2d(padded, self.kernels[r].to(dtype=x.dtype), groups=x.shape[-1]).permute(0, 2, 3, 1)
+        # exchange between the channels, every cell by itself
         h = F.layer_norm(h, (h.shape[-1],), eps=1e-6) * (1 + scale) + shift
         return x + (self.gate + gate) * self.mix_out(F.gelu(self.mix_in(h)))
 
 
-def exchange(grid: torch.Tensor, z: torch.Tensor, up: nn.Linear, down: nn.Linear, blocks: nn.ModuleList, repeats: int, c: torch.Tensor, r: int) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Pass r at full resolution: tokens -> grid, convolution blocks, grid -> tokens. Returns both states."""
+def exchange(grid: torch.Tensor, z: torch.Tensor, up: nn.Linear, down: nn.Linear, blocks: nn.ModuleList, repeats: int, c: torch.Tensor,
+             r: int) -> Tuple[torch.Tensor, torch.Tensor]:
+    """The work at full resolution in pass r. Returns both states.
+
+    grid (B, H, W, C): the state at full resolution; z (B, N, d): the tokens; up, down: linear layers between the two.
+    """
     b, h, w, _ = grid.shape
+    # tokens -> grid: `up` gives each token C values for each of its 2x2 cells, and pixel_shuffle puts them in place
     grid = grid + F.pixel_shuffle(up(z).transpose(1, 2).reshape(b, -1, h // 2, w // 2), 2).permute(0, 2, 3, 1)
     for _ in range(repeats):
         for block in blocks:  # the same blocks in every repeat
             grid = block(grid, c, r)
     grid = rms_norm(grid)
+    # grid -> tokens: the same way back
     return grid, z + down(F.pixel_unshuffle(grid.permute(0, 3, 1, 2), 2).flatten(2).transpose(1, 2))

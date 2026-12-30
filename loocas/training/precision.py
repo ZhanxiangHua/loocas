@@ -25,13 +25,17 @@ def full(x):
 def in_precision(f, bf16: bool):
     """`f`, always in bfloat16 autocast or always in float32."""
     def g(*args, **kwargs):
+        """Call `f` in the chosen precision."""
         with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=bf16):
             return f(*args, **kwargs) if bf16 else f(*[full(a) for a in args], **kwargs)
     return g
 
 
 def train_in_float32(model: torch.nn.Module) -> None:
-    """Training passes of `model` use float32 except in attention and convolution blocks. Passes without gradients keep the precision of the caller. Call before compiling."""
+    """Training passes of `model` use float32 except in attention and convolution blocks.
+
+    Passes without gradients keep the precision of the caller. Call this before compiling.
+    """
     for m in model.modules():
         if isinstance(m, Block):
             m._attention = in_precision(m._attention, True)

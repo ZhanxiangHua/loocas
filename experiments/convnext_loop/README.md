@@ -19,6 +19,7 @@ validation during training. Rule fixed before the runs: a variant counts as bett
 reference differ by 0.7%. `AC` got its second seed (43) after the choice: 1.145 against 1.143 for the first. `B` and `ABC` have one seed each.
 
 ```bash
+python experiments/convnext_loop/cost.py          # parameters and GMAC of all variants, CPU only
 torchrun --standalone --nproc_per_node=4 experiments/convnext_loop/train.py --variant AC --data-dir data/era5 --out-dir runs/convnext/AC --compile
 torchrun --standalone --nproc_per_node=4 experiments/convnext_loop/evaluate.py runs/convnext/AC --data-dir data/era5 --loops 4
 ```
