@@ -1,6 +1,6 @@
 ---
 name: loocas
-description: Set up and use Loocas, a 9.9M-parameter looped Transformer for global weather forecasts. Use when the user mentions Loocas or gives its GitHub or Hugging Face link, or wants to install it, make a deterministic or ensemble forecast, download ERA5 for it, evaluate it on WeatherBench, reproduce the paper's results, train or change it, or understand its configuration.
+description: Set up and use Loocas, a 9.9M-parameter looped neural network for global weather forecasts. Use when the user mentions Loocas or gives its GitHub or Hugging Face link, or wants to install it, make a deterministic or ensemble forecast, download ERA5 for it, evaluate it on WeatherBench, reproduce the paper's results, train or change it, or understand its configuration.
 ---
 
 # Loocas

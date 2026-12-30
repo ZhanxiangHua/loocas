@@ -1,6 +1,6 @@
 # Guide for coding agents
 
-Loocas is a 9.9M-parameter looped Transformer with ConvNeXt blocks at full resolution, for global weather forecasts. `checkpoints/` has the
+Loocas is a 9.9M-parameter looped neural network, with Transformer blocks on tokens and ConvNeXt blocks at full resolution, for global weather forecasts. `checkpoints/` has the
 deterministic model, the ensemble model, and `loocas-rollout`, from which the ensemble was trained.
 If a user gives you this repository or its Hugging Face page and asks for something, read `skills/loocas/SKILL.md` first. It has the
 commands and sizes for installing, forecasting, evaluating and training, and answers to common questions.

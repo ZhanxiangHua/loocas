@@ -1,4 +1,4 @@
-"""Loocas: a 9.9M-parameter looped Transformer for global weather forecasts, with or without noise.
+"""Loocas: a 9.9M-parameter looped neural network for global weather forecasts, with or without noise.
 
 One forecast step:
 

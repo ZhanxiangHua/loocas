@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: If you use Loocas, please cite it.
-title: "Loocas: a looped Transformer for global weather forecasts"
+title: "Loocas: a small looped neural network for global weather forecasting"
 type: software
 version: 0.1.0
 license: Apache-2.0

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "loocas"
 version = "0.1.0"
-description = "Loocas: a looped Transformer with 9.9 million parameters for global ensemble weather forecasts"
+description = "Loocas: a small looped neural network with 9.9 million parameters for global weather forecasting"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

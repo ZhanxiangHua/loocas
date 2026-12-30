@@ -1,6 +1,6 @@
 # Loocas
 
-**A looped Transformer for global weather forecasts, with 9.9 million parameters.** See it at work on the [project page](https://zhanxianghua.github.io/loocas/).
+**A small looped neural network for global weather forecasting, with 9.9 million parameters.** See it at work on the [project page](https://zhanxianghua.github.io/loocas/).
 
 Most weather models stack many different layers. Loocas applies the same few blocks four times: two ConvNeXt blocks that refine every grid cell, and
 two Transformer blocks that look at the whole globe. Small adapters tell the blocks which pass they are in. Noise that is smooth on the sphere enters inside the loop and turns the deterministic forecast into an
