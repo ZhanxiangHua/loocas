@@ -120,17 +120,32 @@ standard engine on every day, and the spread-skill ratio by less than 0.5%. The 
 
 ![One forecast step, the noise layer, and the noise added at each pass](docs/design.png)
 
-```
+```text
 state, last change, sunlight, orography
-   │
-   ├─ input layers ─► full-resolution state (every grid cell) and 8,192 tokens (2×2 grid cells each)
-   │
-   ├─ entry block A ─► [ 2 ConvNeXt blocks × 3 on every grid cell ⇄ tokens: block A ─► block B ─► local 3×3 ─► + noise ─► rescale ] × 4
-   │                      same weights every time, plus small adapters                                        │
-   ▼                                                                                                         ▼
-decoder ◄──────────────────────────────────── full-resolution state, and all passes ─► exit block B
-   │
-   └─► change over the next 12 or 24 hours
+           |
+      input layers               make two states: every grid cell, and 8,192 tokens (2x2 grid cells each)
+           |
+     entry block A               on the tokens
+           |
++-- loop: 4 passes, the same weights every time, plus small adapters -----------+
+|  2 ConvNeXt blocks, 3 times    on every grid cell, with the tokens added      |
+|          |                                                                    |
+|       block A                  on the tokens, with the ConvNeXt result added  |
+|          |                                                                    |
+|       block B                  on the tokens                                  |
+|          |                                                                    |
+|       local 3x3                neighboring tokens                             |
+|          |                                                                    |
+|       + noise                  only in the ensemble                           |
+|          |                                                                    |
+|       rescale                                                                 |
++-------------------------------------------------------------------------------+
+           |
+     exit block B                reads the tokens of all passes
+           |
+        decoder                  joins the tokens and the full-resolution state
+           |
+change over the next 12 or 24 hours
 ```
 
 One call of the network is one forecast step: 12 hours up to day 4, then 24 hours. A 14-day forecast takes 18 steps.
