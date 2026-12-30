@@ -140,6 +140,27 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin:0 
 .legendbox div{height:9px;margin:7px 0 4px}
 .legendbox p{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 
+/* the heatwave */
+.heat-bar{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:end;margin-top:30px}
+.heat-day{flex:1 1 280px;max-width:420px}
+.heat-day b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.heat-day input{width:100%}
+.heat-bar .row,#heat-places{display:flex;flex-wrap:wrap;gap:8px}
+#heat-places{margin-top:14px}
+.pick{font:600 14.5px/1.2 Archivo,sans-serif;color:var(--ink);background:none;border:1.5px solid var(--ink);padding:9px 13px;min-height:40px;cursor:pointer}
+.pick:hover{background:rgba(var(--good),.12)}
+.pick[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.heat-maps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 18px;margin-top:24px}
+.heat-maps figure{margin:0}
+.heat-maps figcaption{font-weight:660;line-height:1.3;min-height:3.8em;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:8px}
+.heat-maps figcaption small{font-size:13.5px;font-weight:500;color:var(--ink2)}
+.heat-maps canvas{display:block;width:100%;aspect-ratio:.96;border:1.5px solid var(--ink);cursor:pointer}
+.heat-maps p{margin-top:8px;font-size:14.5px;line-height:1.35;color:var(--ink2)}
+.heat-maps p b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
+.heat-scale{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:18px;font-size:14px}
+.heat-scale i{width:220px;height:10px}
+.legend .key{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-1px}
+
 /* below the globe */
 main{position:relative;background:var(--surface)}
 main::before{content:"";position:absolute;inset:0 0 auto;height:7px;background:repeating-linear-gradient(90deg,var(--ink) 0 40px,transparent 40px 80px);border-bottom:1.5px solid var(--ink)}
@@ -177,6 +198,12 @@ footer p+p{margin-top:10px}
 
 @media (max-width:860px){
   body{font-size:16px}
+  .heat-maps{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+  .pick{min-height:44px}
+  #heat-land th,#heat-land td{white-space:normal;padding:6px 2px;font-size:12.5px}
+  #heat-land th{font-size:11px}
+  #heat-land{table-layout:fixed}
+  #heat-land th:first-child{width:25%}
   .machine{min-height:680px}
   .title{top:48%;width:auto;right:16px}
   .title>*+*{margin-top:12px}
@@ -325,22 +352,30 @@ footer p+p{margin-top:10px}
 <p class="muted">All starts at 00 UTC for the Atlantic hurricanes of 2020, scored against IBTrACS: 75 at 24 hours, 24 at 120 hours. The lead of Loocas is clear for the first three days and within chance at 120 hours. The grid is too coarse for the strength of a hurricane, so only the track is scored. Marco and Nana are missing from the list, because Loocas has no closed low for them.</p>
 </div></section>
 
-<section class="stop" id="heatwave" data-stop="heat"><div class="plate">
-<h2>A record heatwave comes into view</h2>
-<p>In late June 2021, Lytton in western Canada reached 49.6 °C, the highest temperature ever measured in the country. All maps here show the same hour, 30 June at 00 UTC, as the mean of 50 members started ten days ahead, nine days ahead, and so on.</p>
-<div class="dial">
-<div class="row"><span class="when" id="heat-when"></span></div>
-<div class="row"><button class="play" data-play="heat">Pause</button><input type="range" id="heat-time" min="0" max="10" step="1" value="0" aria-label="Days ahead, from ten days to the observed state"></div>
-<p class="muted" id="heat-error"></p>
-</div>
-<p>Ten days ahead, Loocas and IFS-ENS both miss the heat by 6 to 7 °C over the land in the box. Six days ahead Loocas is 0.7 °C too cold and IFS-ENS 1.9 °C. The forecasts from the next day do not keep this lead, and both are then almost 2 °C too cold. In the hottest grid cell IFS-ENS is closer.</p>
-</div></section>
-
 </div>
 </div>
 
 <main>
 <div class="wrap">
+
+<section id="heatwave">
+<h2>The heatwave of June 2021</h2>
+<p>In late June 2021, Lytton in western Canada reached 49.6 °C, the highest temperature ever measured in the country. All forecasts here are for the same hour, 30 June at 00 UTC, late afternoon in the region. Choose how many days ahead they were made, and what to show of the 50 members.</p>
+<div class="heat-bar">
+<label class="heat-day"><b id="heat-when"></b><input type="range" id="heat-day" min="1" max="10" step="1" value="4" aria-label="Forecast made this many days ahead, from ten days to one day"></label>
+<div class="row" id="heat-show" role="group" aria-label="What the ensemble maps show"></div>
+</div>
+<div class="heat-maps" id="heat-maps"></div>
+<div class="heat-scale"><span id="heat-low"></span><i id="heat-colors"></i><span id="heat-high"></span><span class="muted">Click a dot to choose a place.</span></div>
+<div class="chart"><h3 id="heat-title"></h3><div class="row" id="heat-places" role="group" aria-label="Place"></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>Loocas, 50 members</span><span><i style="background:var(--s2)"></i>IFS-ENS, 50 members</span><span><svg class="key" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1L13 7L7 13L1 7Z" fill="var(--ink)"/></svg>Loocas, deterministic</span><span class="muted">dashed: ERA5</span></div>
+<svg id="heat-chart" viewBox="0 0 900 340" role="img" aria-label="Forecast temperature at the chosen place for every starting day"></svg>
+<p class="muted">Thick bar: 90% of the members, from the 5th to the 95th percentile. Thin line: coldest to warmest member. Dot: mean. With 50 members a 99th percentile is nearly the same as the warmest member, so the warmest member is shown. A place is one grid cell of 1.5°, more than 100 km wide, which is why Lytton is far cooler here than at its weather station.</p>
+<details><summary>Show as a table</summary><div class="scroll" id="heat-table"></div></details></div>
+<div class="chart"><h3 id="heat-land-title"></h3><div class="scroll"><table id="heat-land"></table></div>
+<p class="muted" style="margin-top:12px">Land inside the dashed box. For a reliable ensemble, about 5% of cases should be warmer than the 95th percentile, on average over many events. This is one event, chosen because it was extreme.</p>
+<p style="margin-top:18px">Seven days ahead, ERA5 was hotter than our deterministic forecast on 64% of this land, but hotter than the warmest of our 50 members on only 3%. That is what the ensemble adds: it shows how hot it could get, not only the most likely outcome. For IFS-ENS the second number is 6%. Single places differ. The mean of IFS-ENS is closer for most starting days in Lytton, Portland and Walla Walla, ours in Calgary and Edmonton.</p></div>
+</section>
 
 <section id="results">
 <h2>Results for 2020</h2>
@@ -376,6 +411,8 @@ uv run loocas forecast --checkpoint checkpoints/loocas-ensemble.safetensors \
 <script src="results.js"></script>
 <script src="globe.js"></script>
 <script src="globe-view.js"></script>
+<script src="heat.js"></script>
+<script src="heat-view.js"></script>
 <script src="machine.js"></script>
 <script src="film.js"></script>
 <script>
@@ -482,11 +519,10 @@ addEventListener("resize", () => { if (innerWidth !== drawnWidth) { drawnWidth =
 /* ---- The journey: every stop has a map, a camera position and its own clock. ---- */
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const globe = new Globe($("maps"), $("lines"), GLOBE);
-const playing = {weather: !calm, loop: !calm, storm: !calm, heat: !calm};
-const clock = {weather: 0, loop: 0, storm: calm ? 120 : 0, heat: calm ? 10 : 0};   // hours, passes, hours, position in the row of maps
+const playing = {weather: !calm, loop: !calm, storm: !calm};
+const clock = {weather: 0, loop: 0, storm: calm ? 120 : 0};   // hours, passes, hours
 let truth = false, storm = Math.max(0, GLOBE.storms.findIndex(s => s.name === "Epsilon")), current = "weather", drag = {lon: 0, lat: 0}, spin = 0, dirty = true;
 const clamp = (x, low, high) => Math.max(low, Math.min(high, x)), stamp = t => new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"}) + ", " + String(new Date(t).getUTCHours()).padStart(2, "0") + " UTC";
-const HEAT_BOX = [39, 65, -136.75, -105.75], HEAT_ERROR = [-6.23, -6.67, -3.68, -2.23, -0.72, -1.78, -1.08, -0.6, -0.06, 0.04, 0];     // box and errors: experiments/heatwave
 
 function frameAt(hour) {                                            // position between the saved forecast steps
   const leads = GLOBE.leads; let i = 0;
@@ -502,7 +538,6 @@ const STOPS = {
   weather: {view: () => ({lon: -48 + spin, lat: 22, zoom: 1}), layer: () => ({map: truth ? "era5" : "member", frame: frameAt(clock.weather), palette: "humidity"}), legend: ["Humidity at 700 hPa, g/kg", "0", "11"]},
   loop: {view: () => ({lon: -100, lat: 30, zoom: 1.02}), layer: () => ({map: "noise", frame: Math.floor(clock.loop) % 4, palette: "noise"}), legend: ["Size of the noise added in this pass", "none", "largest"]},
   storm: {view: stormView, layer: () => ({map: "land", frame: 0, palette: "land"}), legend: null},
-  heat: {view: () => ({lon: -118, lat: 47, zoom: 1.75}), layer: () => ({map: "heat", frame: clock.heat, palette: "heat"}), legend: ["Temperature at 2 m, °C", "−20", "44"]},
 };
 
 function marks(g, globe) {                                          // drawn on top of the coasts
@@ -530,21 +565,15 @@ function marks(g, globe) {                                          // drawn on 
     for (const [width, color] of [[6.5, "#fff"], [3.2, "#14263a"]]) { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); globe.path(best); g.stroke(); }
     dot(best[best.length - 1], 7, "#fff"); dot(best[best.length - 1], 5, "#14263a");
   }
-  if (globe.stop === "heat") {
-    const [south, north, west, east] = HEAT_BOX, edge = [], along = (a, b, f) => { for (let i = 0; i <= 12; i++) edge.push(f(a + (b - a) * i / 12)); };
-    along(west, east, x => globe.point(south, x)); along(south, north, y => globe.point(y, east)); along(east, west, x => globe.point(north, x)); along(north, south, y => globe.point(y, west));
-    g.strokeStyle = "#14263a"; g.lineWidth = 2; g.setLineDash([7, 5]); g.beginPath(); globe.path(edge); g.stroke(); g.setLineDash([]);
-  }
 }
 
 $("passes").innerHTML = [1, 2, 3, 4].map(k => `<button data-pass="${k}" aria-label="Pass ${k}">${k}</button>`).join("");
 
 function setPlaying(name, on) { playing[name] = on; document.querySelector(`[data-play=${name}]`).textContent = on ? "Pause" : "Play"; dirty = true; }
 document.querySelectorAll("[data-play]").forEach(b => b.onclick = () => {
-  const name = b.dataset.play; if (!playing[name] && clock[name] >= {weather: 336, storm: 120, heat: 10, loop: Infinity}[name]) clock[name] = 0; setPlaying(name, !playing[name]);
+  const name = b.dataset.play; if (!playing[name] && clock[name] >= {weather: 336, storm: 120, loop: Infinity}[name]) clock[name] = 0; setPlaying(name, !playing[name]);
 });
 $("weather-time").oninput = e => { setPlaying("weather", false); clock.weather = +e.target.value; };
-$("heat-time").oninput = e => { setPlaying("heat", false); clock.heat = +e.target.value; };
 $("passes").onclick = e => { const k = e.target.dataset.pass; if (k) { setPlaying("loop", false); clock.loop = k - 1; } };
 $("show-member").onclick = $("show-era5").onclick = e => { truth = e.currentTarget.id === "show-era5"; $("show-member").setAttribute("aria-pressed", !truth); $("show-era5").setAttribute("aria-pressed", truth); dirty = true; };
 $("storm").innerHTML = GLOBE.storms.map((s, i) => `<option value="${i}"${i === storm ? " selected" : ""}>${s.name}, from ${new Date(s.start + "Z").toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "UTC"})}</option>`).join("");
@@ -552,10 +581,10 @@ $("storm").onchange = e => { storm = +e.target.value; clock.storm = calm ? 120 :
 $("with-ifs").onchange = $("with-loocas").onchange = () => { dirty = true; };
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("commands").textContent); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Copying is blocked, please select the text"; } setTimeout(() => $("copy").textContent = "Copy commands", 2000); };
 
-const HOLD = {weather: 2.5, storm: 3, heat: 3}; let held = 0;        // seconds to rest at the end before starting again
+const HOLD = {weather: 2.5, storm: 3}; let held = 0;        // seconds to rest at the end before starting again
 function tick(seconds) {                                             // move the clock of the current stop
   if (!playing[current]) return;
-  const end = {weather: 336, storm: 120, heat: 10}[current], speed = {weather: 20, loop: .55, storm: 24, heat: 1.1}[current];
+  const end = {weather: 336, storm: 120}[current], speed = {weather: 20, loop: .55, storm: 24}[current];
   if (current === "loop") { clock.loop = (clock.loop + seconds * speed) % 4; return; }
   if (clock[current] >= end) { held += seconds; if (held > HOLD[current]) { held = 0; clock[current] = 0; } return; }
   clock[current] = Math.min(end, clock[current] + seconds * speed);
@@ -567,12 +596,8 @@ function labels() {
   } else if (current === "loop") {
     const pass = Math.floor(clock.loop) % 4;
     document.querySelectorAll("[data-pass]").forEach((b, i) => b.setAttribute("aria-pressed", i === pass));
-  } else if (current === "storm") {
-    write("storm-when", `Hour ${Math.round(clock.storm)}: ${stamp(Date.parse(GLOBE.storms[storm].start + "Z") + Math.floor(clock.storm) * 36e5)}`);
   } else {
-    const k = Math.round(clock.heat), days = 10 - k; $("heat-time").value = k;
-    write("heat-when", days ? `Seen from ${days} day${days > 1 ? "s" : ""} ahead` : "ERA5: what happened");
-    write("heat-error", days ? `Mean over land in the box: ${Math.abs(HEAT_ERROR[k]).toFixed(1)} °C ${HEAT_ERROR[k] < 0 ? "too cold" : "error"}` : "Mean over land in the box: 30.5 °C");
+    write("storm-when", `Hour ${Math.round(clock.storm)}: ${stamp(Date.parse(GLOBE.storms[storm].start + "Z") + Math.floor(clock.storm) * 36e5)}`);
   }
 }
 function legend() {
@@ -615,6 +640,9 @@ new IntersectionObserver(entries => { visible = entries[0].isIntersecting; }).ob
 addEventListener("resize", place); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { dirty = true; });
 for (const name in playing) setPlaying(name, playing[name]);
 place(); legend(); globe.load().then(() => { dirty = true; }); requestAnimationFrame(animate);
+
+/* ---- The heatwave ---- */
+startHeat();
 
 /* ---- The opening animation ---- */
 const machine = new Machine($("machine-points"), $("machine-lines"), GLOBE);

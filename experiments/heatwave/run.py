@@ -2,6 +2,7 @@
 
     python experiments/heatwave/run.py observe --out runs/heatwave                                   # ERA5 and IFS-ENS from the public archive
     python experiments/heatwave/run.py forecast --out runs/heatwave --data-dir data/era5 --checkpoint checkpoints/loocas-ensemble.safetensors
+    python experiments/heatwave/run.py forecast --out runs/heatwave --data-dir data/era5 --checkpoint checkpoints/loocas-deterministic.safetensors --members 0
     python experiments/heatwave/run.py score --out runs/heatwave
 
 Events: all heatwaves of 2020 and 2021 in ExtremeWeatherBench (https://github.com/brightbandtech/ExtremeWeatherBench, events.yaml), with
@@ -56,7 +57,7 @@ def observe(out: Path) -> None:
 
 
 def forecast(a: argparse.Namespace) -> None:
-    """50 members of Loocas from every start; saves the state at the peak."""
+    """50 members of Loocas from every start, or with `--members 0` the deterministic forecast; saves the state at the peak."""
     import torch
     from loocas.config import steps_to
     from loocas.data.store import ERA5Store
@@ -66,11 +67,11 @@ def forecast(a: argparse.Namespace) -> None:
     for name, peak in json.loads((a.out / "peaks.json").read_text()).items():
         found = []
         for d in DAYS:  # the last state of a forecast of d days is the peak
-            for lead, state in model.run(store, store.index_of(np.datetime64(peak, "h") - np.timedelta64(24 * d, "h")), steps_to(24 * d), 50):
+            for lead, state in model.run(store, store.index_of(np.datetime64(peak, "h") - np.timedelta64(24 * d, "h")), steps_to(24 * d), a.members):
                 pass
             assert lead == 24 * d
             found.append(grid(state)[:, SCORED.index(T2M)].float().cpu().numpy())
-        np.savez(a.out / f"{name}_loocas.npz", loocas=np.stack(found), days=list(DAYS))
+        np.savez(a.out / f"{name}_{'loocas' if a.members else 'deterministic'}.npz", **{"loocas" if a.members else "deterministic": np.stack(found)}, days=list(DAYS))
         print(name, "done", flush=True)
 
 
@@ -104,6 +105,7 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--data-dir", type=Path)
     p.add_argument("--checkpoint", type=Path)
+    p.add_argument("--members", type=int, default=50, help="0: the deterministic forecast")
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     forecast(a) if a.part == "forecast" else {"observe": observe, "score": score}[a.part](a.out)

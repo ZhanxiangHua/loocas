@@ -2,10 +2,10 @@
 
     python docs/make_globe.py forecast --data-dir data/era5 --out runs/globe/forecast.npz      # CPU is enough
     python docs/make_globe.py pack --forecast runs/globe/forecast.npz --design runs/figures/design_data.npz \\
-        --cyclone-dir runs/cyclones --heatwave-dir runs/heatwave \\
+        --cyclone-dir runs/cyclones \\
         --coastline ne_50m_coastline.shp --land ne_50m_land.shp
 
-The inputs of `pack` come from experiments/paper_figures/design_data.py, experiments/cyclones and experiments/heatwave. Coastline and land are
+The inputs of `pack` come from experiments/paper_figures/design_data.py and experiments/cyclones. Coastline and land are
 Natural Earth, 1:50 million (public domain). A map becomes one grey PNG with all frames below each other, north at the top. The PNGs are stored as text
 inside globe.js, because browsers do not let WebGL read image files when the page is opened from a local disk.
 """
@@ -128,13 +128,9 @@ def storms(folder: Path) -> List[dict]:
 def pack(a: argparse.Namespace) -> None:
     """Write docs/globe.js."""
     run, design = np.load(a.forecast), np.load(a.design)
-    ahead = np.load(a.heatwave_dir / "pacific_northwest_2021_loocas.npz")["loocas"].mean(1)      # (1 to 10 days ahead, lon, lat)
-    seen = np.load(a.heatwave_dir / "pacific_northwest_2021_observed.npz")
-    assert list(seen["days"]) == list(range(1, 11)) and seen["lat"][0] < 0
-    heat = np.concatenate([ahead[::-1], seen["era5"][None]]).transpose(0, 2, 1) - 273.15         # 10 days ahead first, ERA5 last
     noise = design["loop"] / design["loop"].max()
     maps = {
-        "member": as_map(run["member"], 0, 0.011), "era5": as_map(run["era5"], 0, 0.011), "heat": as_map(heat, -20, 44),
+        "member": as_map(run["member"], 0, 0.011), "era5": as_map(run["era5"], 0, 0.011),
         "noise": as_map(noise, 0, float(np.quantile(noise[0], 0.995)), lon0=360 / 256 / 2),     # one value per token of 2 x 2 grid cells
         "land": as_map(land_mask(a.land), 0, 1, lon0=-180 + 0.125),
     }
@@ -155,7 +151,7 @@ def main() -> None:
     f.add_argument("--device", default="cpu")
     f.set_defaults(call=forecast)
     k = sub.add_parser("pack")
-    for name in ("--forecast", "--design", "--cyclone-dir", "--heatwave-dir", "--coastline", "--land"):  # all inputs are needed
+    for name in ("--forecast", "--design", "--cyclone-dir", "--coastline", "--land"):  # all inputs are needed
         k.add_argument(name, type=Path, required=True)
     k.set_defaults(call=pack)
     a = p.parse_args()
