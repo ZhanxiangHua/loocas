@@ -294,7 +294,7 @@ footer p+p{margin-top:10px}
 <div id="race"></div>
 <p class="muted">Measured on one A100 with 80 GB, each model at its fastest batch size, Loocas with our own engine. The other three are more accurate, and some use a finer grid.</p>
 <div class="figure-one">
-<div class="race-head"><h3>Size, speed and skill</h3><p>Lower left is smaller and faster. Colour and numbers show the skill: how much lower the error is than that of the IFS.</p><button class="button" id="frontier-again">Play again</button></div>
+<div class="race-head"><h3>Size, speed and skill</h3><p>Lower left is smaller and faster. Color and numbers show the skill: how much lower the error is than that of the IFS.</p><button class="button" id="frontier-again">Play again</button></div>
 <div class="panels"><figure><figcaption>Deterministic forecasts, RMSE against IFS-HRES</figcaption><svg id="frontier-det" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 11.9 seconds with our engine; Sonny 23.6 and 30; GraphCast 36.7 and 813; Pangu-Weather 64 and 382; ArchesWeather 339 and 84; Stormer 469 and 2,447; FuXi 3,130 and 1,394."></svg></figure>
 <figure><figcaption>Ensembles, CRPS against IFS-ENS</figcaption><svg id="frontier-ens" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 12.1 seconds with our engine; U-Cast 3,580 and 36; ArchesWeatherGen 384 and 358; GenCast 57 and 96,343."></svg></figure></div>
 <p class="muted">Skill is the mean over days 1 to 10 of 2020 and eight variables. <span data-preprint></span></p>
@@ -310,7 +310,7 @@ footer p+p{margin-top:10px}
 <p id="film-caption"></p>
 <div class="film-bar"><button id="film-play">Play</button><button id="film-back" aria-label="Previous step">←</button><button id="film-next" aria-label="Next step">→</button><input type="range" id="film-time" min="0" max="100" step="0.05" value="0" aria-label="Position in the film"><span id="film-clock"></span><button id="film-speed" aria-label="Speed of the film">1×</button></div>
 </div>
-<p class="muted">The maps, tokens, attention and gates are recorded from one real step of the released model, started on 25 June 2021 at 00 UTC. Token colours leave out the mean of each latitude. Only the code for the place on the globe is a drawing, and the three members at the end and the sizes of the noise in the four passes come from a separate forecast.</p>
+<p class="muted">The maps, tokens, attention and gates are recorded from one real step of the released model, started on 25 June 2021 at 00 UTC. Token colors leave out the mean of each latitude. Only the code for the place on the globe is a drawing, and the three members at the end and the sizes of the noise in the four passes come from a separate forecast.</p>
 <details><summary>Show the design as one figure</summary><div class="figure scroll"><img src="design.png" width="1950" height="1459" loading="lazy" alt="How Loocas works. (a) One forecast step: the weather now and its change over the past 12 hours pass the input layers, an entry block, a loop that runs four times, an exit block and the decoder. The loop refines two states: one at full resolution with two convolutional blocks, and one on tokens with two Transformer blocks. The new weather of each ensemble member and its change are the next input. (b) The noise layer multiplies a smooth random field, a member style, a learned strength and a gate that reads the weather. Its random field has the same pattern size everywhere on the globe, unlike noise drawn cell by cell. (c) The noise added at the four passes falls from 100 to 62, 43 and 12 percent."></div>
 </details>
 </section>
@@ -380,7 +380,7 @@ footer p+p{margin-top:10px}
 <section id="results">
 <h2>Results for 2020</h2>
 <p id="headline"></p>
-<p>The scores cover 732 forecasts, started at 00 and 12 UTC, with ERA5 as truth on the WeatherBench grid. The other models’ scores are the official WeatherBench files. All choices were made on 2019. ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day.</p>
+<p>The scores cover 732 forecasts, started at 00 and 12 UTC, with ERA5 as truth on the WeatherBench grid. The other models’ scores are the official WeatherBench files. All choices were made on 2019. ERA5 as truth favors models trained on ERA5 over IFS, mostly on the first day.</p>
 <p style="margin-top:28px"><label><b>Variable</b> &nbsp;<select id="variable"></select></label></p>
 <div class="chart"><h3>Ensemble forecasts: error compared with IFS-ENS</h3><p class="muted">CRPS difference in percent by forecast day. Below zero is better than IFS-ENS. NeuralGCM-ENS has scores for 15 of the 19 variables.</p><div class="legend" id="crps-legend"></div><div class="scroll"><svg id="crps" viewBox="0 0 900 320"></svg></div><details><summary>Show as a table</summary><div class="scroll" id="crps-table"></div></details></div>
 <div class="chart"><h3>Loocas and IFS-ENS, variable by variable</h3><p class="muted">CRPS difference in percent by forecast day. Blue: Loocas is better. Red: IFS-ENS is better.</p><p class="muted short">T: temperature, U and V: wind, Z: geopotential, Q: humidity, with the height in m or the pressure in hPa. MSL: pressure at sea level.</p><div class="scroll"><table id="card"></table></div></div>
@@ -507,7 +507,7 @@ function scorecard() {
 
 function headline() {
   const wins = (part, other, day) => { const a = RESULTS[part].Loocas[day - 1], b = RESULTS[part][other][day - 1]; let n = 0, all = 0; a.forEach((x, i) => { if (x !== null && b[i] !== null) { all++; n += x < b[i]; } }); return `${n} of ${all}`; };
-  $("headline").textContent = `Compared with IFS-ENS, the ensemble of the European weather centre, Loocas has the lower error on ${wins("crps", "IFS-ENS", 3)} variables at day 3 and ${wins("crps", "IFS-ENS", 10)} at day 10 (CRPS, 2020). Larger machine learning ensembles such as GenCast and Sonny-ENS are more accurate; the charts below show by how much.`;
+  $("headline").textContent = `Compared with IFS-ENS, the ensemble of the European weather center, Loocas has the lower error on ${wins("crps", "IFS-ENS", 3)} variables at day 3 and ${wins("crps", "IFS-ENS", 10)} at day 10 (CRPS, 2020). Larger machine learning ensembles such as GenCast and Sonny-ENS are more accurate; the charts below show by how much.`;
 }
 
 $("variable").innerHTML = '<option value="-1">Mean of all</option>' + RESULTS.variables.map((v, i) => `<option value="${i}">${v}</option>`).join("");

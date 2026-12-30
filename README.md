@@ -12,7 +12,7 @@ builds a better looped weather model and calls it LoopCast.
 - **Small:** 9.9M parameters, 40 MB per checkpoint. The weights are part of this repository.
 - **Ensemble and deterministic forecasts** to 14 days, 69 variables, 1.4° grid.
 - **Training cost:** about 170 A100 GPU-hours for the ensemble model, all stages included.
-- **Skill:** the ensemble has a 3 to 7% lower CRPS than IFS-ENS, the ensemble of the European weather centre, on days 1 to 10 of 2020 (mean of 19
+- **Skill:** the ensemble has a 3 to 7% lower CRPS than IFS-ENS, the ensemble of the European weather center, on days 1 to 10 of 2020 (mean of 19
   variables), and the deterministic forecast has a lower RMSE than IFS-HRES for all 19 variables on all ten days. Larger machine learning ensembles such as GenCast are more accurate.
 - **Open:** data preparation, training, evaluation and a fast inference engine.
 
@@ -69,7 +69,7 @@ Deterministic forecast, RMSE:
 | Stormer | 10 of 19 (-0.7%) | 8 of 19 (-0.5%) | 5 of 19 (+0.6%) | 2 of 19 (+3.1%) | 0 of 19 (+7.8%) | 0 of 19 (+12.7%) |
 <!-- /RESULTS -->
 
-ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was only used for the final scores. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
+ERA5 as truth favors models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was only used for the final scores. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
 A deterministic forecast that is trained for low RMSE becomes smoother with lead time, which helps its RMSE; keep that in mind for the second table.
 `uv run loocas compare --help` compares with every official model, and `scores/` has our files.
 
@@ -119,7 +119,7 @@ One call of the network is one forecast step: 12 hours up to day 4, then 24 hour
   state, two ConvNeXt blocks run on it three times, and the result goes back to the tokens. Every pass has its own 7×7 filters; the channel
   mixing is shared. At the same number of parameters this is 6% more accurate than attention alone
   ([experiments/convnext_loop](experiments/convnext_loop)).
-- **Local 3×3.** A small convolution that lets neighbouring points exchange information. The two blocks look at the whole globe.
+- **Local 3×3.** A small convolution that lets neighboring points exchange information. The two blocks look at the whole globe.
 - **Noise inside the loop.** One small module acts at every pass. Its strength depends on the loop depth, the step length and the state of
   the atmosphere. Each step draws three independent fields of one spatial scale, and the loop depth decides how they are mixed.
 - **Training in stages.** Single steps, then forecasts of several days, then the ensemble with a loss made of CRPS, patches and waves. [configs/loocas.yaml](configs/loocas.yaml) has every setting.
@@ -137,7 +137,7 @@ reads all passes `loop_highway`, and the ConvNeXt blocks of the full-resolution 
 | References | `loocas download reference --ref-dir data/reference` | |
 | Evaluation | `torchrun --standalone --nproc_per_node=4 -m loocas evaluate --checkpoint checkpoints/loocas-ensemble.safetensors --members 50 --data-dir data/era5 --ref-dir data/reference --out-dir results/ensemble` | |
 
-**Normalisation constants.** Every checkpoint holds its own: mean and standard deviation of the 69 variables, and of their changes over 12 and
+**Normalization constants.** Every checkpoint holds its own: mean and standard deviation of the 69 variables, and of their changes over 12 and
 24 hours, as tensors named `stats.*`. Forecasts, evaluation and training with `--init` read them from there, so nothing else is needed. Only
 training from scratch reads `stats.npz` in the data folder. `data/era5/stats.npz` is part of this repository and has the same numbers (1979–2018);
 copy it if your data is in another folder.
@@ -154,7 +154,7 @@ Measured GPU-hours on A100 (40 GB), four GPUs in parallel:
 `checkpoints/loocas-rollout.safetensors` is the model from which the ensemble was trained. To train only the ensemble,
 add `--init checkpoints/loocas-rollout.safetensors --stages noise_warmup ensemble ensemble_rollout`.
 
-This repository is a cleaned-up version of our research code. Model, losses, schedules and optimiser were checked against the original, but
+This repository is a cleaned-up version of our research code. Model, losses, schedules and optimizer were checked against the original, but
 the full training has not been repeated with the cleaned-up code. Checkpoint choice is simpler here: one score on 23 variables in every stage.
 
 **The first version.** Until December 2026, Loocas had attention blocks only. The loop study and the noise study use that network. Its files still load, and
