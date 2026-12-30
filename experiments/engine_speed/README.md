@@ -6,13 +6,13 @@
 
 | GPU | 1 member, 60 steps of 12 h: PyTorch | turbo | 50 members, 14 days: PyTorch | turbo | Z500 difference after 4 days: PyTorch | turbo |
 |:--|--:|--:|--:|--:|--:|--:|
-| H100 (80 GB) | 2.44 | 0.68 | 27.1 | 8.3 | 23.8 | 15.3 |
-| A100 (40 GB) | 4.05 | 1.28 | 47.9 | 15.1 | 27.7 | 15.9 |
-| L40 (48 GB) | 3.41 | 1.51 | 71.2 | 24.3 | 24.2 | 16.0 |
-| V100 (32 GB) | 43.1 | 4.5 | out of memory | 58.5 | 22.8 | 1.9 |
+| H100 (80 GB) | 2.47 | 0.68 | 28.7 | 8.8 | 24.5 | 15.8 |
+| A100 (40 GB) | 4.06 | 1.28 | 50.8 | 16.1 | 28.3 | 16.8 |
+| L40 (48 GB) | 3.43 | 1.51 | 75.6 | 25.7 | 24.9 | 16.6 |
+| V100 (32 GB) | 43.5 | 4.6 | out of memory | 62.9 | 23.3 | 1.9 |
 
 The difference is the RMSE (m²/s²) against the plain model in 32 bit with the same noise. The V100 has no hardware for bfloat16 and PyTorch
-emulates it, so its 43.1 s are not a fair baseline. The L40 row is the mean of two cards measured with `--cool 65`: without pauses, a badly cooled L40 fell
+emulates it, so its 43.5 s are not a fair baseline. The L40 row is the mean of two cards measured with `--cool 65`: without pauses, a badly cooled L40 fell
 from 2,300 to 240 MHz and took twice as long.
 
 ```bash

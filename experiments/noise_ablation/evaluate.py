@@ -19,7 +19,7 @@ import torch
 import torch.distributed as dist
 
 import variants
-from loocas.config import VALIDATION_YEAR, steps_to
+from loocas.config import TRAINING_STEPS, VALIDATION_YEAR, steps_to
 from loocas.data.datasets import RolloutWindows, spread_starts
 from loocas.data.store import ERA5Store
 from loocas.training import validate
@@ -36,7 +36,7 @@ def score(run: Path, a: argparse.Namespace, rank: int, world: int, device: torch
     store = ERA5Store(a.data_dir, [VALIDATION_YEAR - 1, VALIDATION_YEAR])
     starts, found = spread_starts(store, VALIDATION_YEAR, a.starts, 240), {"crps": [], "rmse": [], "ratio": []}
     for b in range(BLOCKS):  # blocks of starts give the uncertainty
-        s = validate.forecast_scores(model, norm, RolloutWindows(store, 240, starts[b::BLOCKS]), steps_to(240), a.members, rank, world)
+        s = validate.forecast_scores(model, norm, RolloutWindows(store, 240, starts[b::BLOCKS]), steps_to(240, TRAINING_STEPS), a.members, rank, world)
         get = lambda key: torch.stack([s[24 * d][key] for d in DAYS]).cpu().numpy()
         ratio = get("spread_skill")
         found["crps"].append(get("crps"))

@@ -4,10 +4,10 @@
 
 **Result:** Loocas is the smallest and fastest model, but most larger models forecast better. Mean skill in 2020 over days 1 to 10 and eight variables:
 
-- RMSE against IFS-HRES: Sonny +5.4%, Pangu-Weather +7.4%, Loocas +12.7%, ArchesWeather-Mx4 +13.6%, Stormer +14.9%, GraphCast +15.2%, FuXi +18.6%
-- CRPS against IFS-ENS: Loocas +6.3%, ArchesWeatherGen +8.7%, U-Cast +10.1%, GenCast +10.7%
+- RMSE against IFS-HRES: Sonny +5.4%, Pangu-Weather +7.4%, Loocas +13.0%, ArchesWeather-Mx4 +13.6%, Stormer +14.9%, GraphCast +15.2%, FuXi +18.6%
+- CRPS against IFS-ENS: Loocas +6.5%, ArchesWeatherGen +8.7%, U-Cast +10.1%, GenCast +10.7%
 
-Time for 50 ten-day forecasts (compiled, fastest batch size): Loocas 21.5 s as an ensemble and 20.9 s deterministic, or 11.3 s and 11.1 s in our engine;
+Time for 50 ten-day forecasts (compiled, fastest batch size): Loocas 23.3 s as an ensemble and 22.5 s deterministic, or 12.1 s and 11.9 s in our engine;
 the next fastest models are Sonny (30.0 s) and U-Cast (36.4 s).
 
 Checks of our own runs: Stormer has +14.7% in the official file (a similar version). U-Cast's CRPS of Z500 at days 1, 3 and 10 is 19.7, 53.9 and
@@ -20,7 +20,7 @@ WeatherBench; for U-Cast, Stormer and Sonny, which have none for the timed versi
 
 | Model | File in `models/` | Networks | Calls to day 10 | Grid | Environment |
 |:--|:--|--:|--:|:--|:--|
-| Loocas, deterministic | `loocas_deterministic`, `loocas_deterministic_turbo` | 1 | 13 | 1.4° | `torch` |
+| Loocas, deterministic | `loocas_deterministic`, `loocas_deterministic_turbo` | 1 | 14 | 1.4° | `torch` |
 | Pangu-Weather, 24 h network | `pangu` | 1 | 10 | 0.25° | `onnx` |
 | GraphCast, 37 levels | `graphcast` | 1 | 40 | 0.25° | `jax` |
 | FuXi, short and medium | `fuxi` | 2 | 40 | 0.25° | `onnx` |
@@ -28,7 +28,7 @@ WeatherBench; for U-Cast, Stormer and Sonny, which have none for the timed versi
 | ArchesWeather-Mx4 | `archesweather` | 4 | 40 | 1.5° | `arches` |
 | Sonny, mean of 6, 12 and 24 h steps | `sonny` | 1 | 70 | 1.5° | `torch` |
 | **Ensembles, per member** | | | | | |
-| Loocas, ensemble | `loocas_ensemble`, `loocas_ensemble_turbo` | 1 | 13 | 1.4° | `torch` |
+| Loocas, ensemble | `loocas_ensemble`, `loocas_ensemble_turbo` | 1 | 14 | 1.4° | `torch` |
 | GenCast | `gencast` | 1 | 780 | 0.25° | `jax` |
 | ArchesWeatherGen | `archesweathergen` | 5 | 290 | 1.5° | `arches` |
 | U-Cast, deep ensemble | `u_cast` | 4 | 20 | 1.5° | `torch` |

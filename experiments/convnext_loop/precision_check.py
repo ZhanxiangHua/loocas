@@ -12,7 +12,7 @@ from pathlib import Path
 
 import torch
 
-from loocas.config import TRAIN_YEARS, VALIDATION_YEAR, steps_to
+from loocas.config import TRAINING_STEPS, TRAIN_YEARS, VALIDATION_YEAR, steps_to
 from loocas.data.datasets import OneStepPairs, RolloutWindows, spread_starts
 from loocas.data.store import ERA5Store
 from loocas.model.checkpoint import load_model
@@ -69,7 +69,7 @@ def main() -> None:
         found = {}
         for mode in MODES[:2]:
             set_mode(model, mode)
-            found[mode] = forecast_scores(model, norm, data, steps_to(120))
+            found[mode] = forecast_scores(model, norm, data, steps_to(120, TRAINING_STEPS))
         for h in (24, 72, 120):
             change = 100 * (found["bf16"][h]["rmse"] / found["float32"][h]["rmse"] - 1)
             print(f"{path.stem} day {h // 24}: RMSE of bf16 against float32, mean {float(change.mean()):+.3f}%  "

@@ -71,9 +71,9 @@ def seconds(name: str):
     return best, best * 1000 / 50 / d["steps"]
 
 
-def turbo_time(name: str) -> float:
-    """Time in our own inference engine."""
-    return seconds(f"{name}_turbo")[0]
+def turbo_time(name: str):
+    """Time and time per step in our own inference engine."""
+    return seconds(f"{name}_turbo")
 
 
 # name: (timing file, parameters in millions, score file, marker). Score files: ours, official:<name>, or run:<name> from skill.py
@@ -110,9 +110,9 @@ def frontier() -> None:
             ax.annotate(f"{name}  {value:+.1f}%", (t, size), xytext=(8, 1) if ours else (0, -16 if name == "GraphCast" else 9), textcoords="offset points", ha="left" if ours else "center",
                         fontsize=6.6, weight="bold" if ours else "normal")
             if ours:  # our own engine changes the time of the same model and not its skill, so it is a note and not a second point
-                turbo = turbo_time(file)
+                turbo, turbo_step = turbo_time(file)
                 ax.annotate(f"{t:.0f} s; {turbo:.1f} s with our engine", (t, size), xytext=(8, -7), textcoords="offset points", ha="left", fontsize=6.2, color=SOFT)
-                rows.append((ref, "Loocas, our engine", size, "--", f"{turbo:,.1f}", f"{turbo * 20 / 13:,.1f}", cell(value, "+.1f")))
+                rows.append((ref, "Loocas, our engine", size, "--", f"{turbo:,.1f}", f"{turbo_step:,.1f}", cell(value, "+.1f")))
         ax.set(xscale="log", yscale="log", xlim=(3.5, 9000 if ref == "hres" else 900000), ylim=(4, 9000), xlabel="Time for 50 ten-day forecasts on one A100 (s)", title=title)
         ax.set_ylabel("Parameters (millions)" if ax is axes[0] else "")
         ax.grid(color=GRID, lw=0.5, zorder=0)

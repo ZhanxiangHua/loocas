@@ -21,7 +21,7 @@ import torch
 import torch.distributed as dist
 from safetensors import safe_open
 
-from loocas.config import VALIDATION_YEAR, saved_config, steps_to
+from loocas.config import TRAINING_STEPS, VALIDATION_YEAR, saved_config, steps_to
 from loocas.data.datasets import RolloutWindows, spread_starts
 from loocas.data.stats import Normalizer
 from loocas.data.store import ERA5Store
@@ -63,7 +63,7 @@ def main() -> None:
     model, norm, flat = load(a.run, device)
     if model.config.grid_state_channels and max(a.loops) > model.config.loops:
         p.error(f"a model with a full-resolution state has filters for {model.config.loops} passes only, use --loops {model.config.loops}")
-    store, steps, out = ERA5Store(a.data_dir, [VALIDATION_YEAR - 1, VALIDATION_YEAR]), steps_to(240), a.out or a.run
+    store, steps, out = ERA5Store(a.data_dir, [VALIDATION_YEAR - 1, VALIDATION_YEAR]), steps_to(240, TRAINING_STEPS), a.out or a.run
     data = RolloutWindows(store, 240, spread_starts(store, VALIDATION_YEAR, a.starts, 240))
     loops, rmse, power, table = [model.config.loops] if flat else a.loops, [], [], {}
     scored = [i for i, v in enumerate(IFS_2020["hres_rmse"]) if "wind_speed" not in v]  # 19 variables: wind speeds follow from U and V

@@ -71,8 +71,8 @@ void main(){ float a = lines > .5 ? 1. : 1.-smoothstep(.34, .5, length(gl_PointC
 
 class Machine {
   constructor(paint, draw, data) {
-    this.paint = paint; this.draw = draw; this.data = data; this.step = 0; this.speed = 1 / 17; this.spin = 1.2; this.yaw = 0; this.pitch = .42; this.ready = false;
-    this.total = data.leads.length - 1;                             // 17 calls of the network for 14 days
+    this.paint = paint; this.draw = draw; this.data = data; this.step = 0; this.speed = 1 / 18; this.spin = 1.2; this.yaw = 0; this.pitch = .42; this.ready = false;
+    this.total = data.leads.length - 1;                             // 18 calls of the network for 14 days
     const gl = this.gl = paint.getContext("webgl2", {alpha: true, premultipliedAlpha: true, antialias: true});
     if (!gl) return;
     const program = gl.createProgram();
@@ -115,7 +115,7 @@ class Machine {
 
   /* Seconds pass: the first step is slow, then the loop picks up speed, and the last step is slow again. */
   advance(seconds) {
-    const n = Math.floor(this.step), goal = n === 0 ? 1 / 17 : n === 1 ? 1 / 8 : n === 2 ? 1 / 4.5 : n === this.total - 1 ? 1 / 6 : 1 / 2.8;
+    const n = Math.floor(this.step), goal = n === 0 ? 1 / 18 : n === 1 ? 1 / 8 : n === 2 ? 1 / 4.5 : n === this.total - 1 ? 1 / 6 : 1 / 2.8;
     this.speed += (goal - this.speed) * (1 - Math.exp(-seconds * 1.6)); this.step = Math.min(this.total + STEP.trail, this.step + seconds * this.speed); this.spin += seconds * .05;
   }
 

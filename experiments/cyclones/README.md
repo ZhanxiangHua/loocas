@@ -6,14 +6,14 @@
 
 | Test | Model | 24 h | 48 h | 72 h | 96 h | 120 h |
 |:--|:--|--:|--:|--:|--:|--:|
-| One start per storm, about 48 h before peak wind | Loocas | 64 | 124 | 228 | 235 | 350 |
+| One start per storm, about 48 h before peak wind | Loocas | 63 | 124 | 226 | 245 | 359 |
 | | IFS-ENS | 75 | 156 | 330 | 348 | 430 |
 | | storms | 12 | 12 | 10 | 4 | 4 |
-| All 00 UTC starts | Loocas | 74 | 125 | 219 | 409 | 725 |
-| | IFS-ENS | 90 | 179 | 280 | 464 | 777 |
-| | storms (starts) | 13 (75) | 13 (62) | 10 (47) | 10 (36) | 7 (24) |
+| All 00 UTC starts | Loocas | 75 | 123 | 216 | 392 | 716 |
+| | IFS-ENS | 90 | 179 | 280 | 458 | 783 |
+| | storms (starts) | 13 (75) | 13 (62) | 10 (47) | 10 (35) | 7 (23) |
 
-Loocas is clearly better on days 1 to 3. On days 4 and 5 its mean error is also smaller, but the difference is within the range of chance. The limits of ExtremeWeatherBench for the tracker give the same picture.
+Loocas is clearly better on days 1 to 3. On day 4 its mean error is 14% smaller, only just outside the range of chance, and on day 5 the difference is within it. The limits of ExtremeWeatherBench for the tracker give the same picture.
 
 All 14 Atlantic hurricanes of 2020, 50 members of each model, the same tracker for both, errors against the IBTrACS best tracks. The rules for
 storms, starts and the tracker are at the top of `run.py`. They were fixed before the first forecast of 2020 was made; the limits of the

@@ -24,7 +24,7 @@ import torch.distributed as dist
 import yaml
 from torch.utils.data import DataLoader
 
-from loocas.config import STEPS, TRAIN_YEARS, VALIDATION_YEAR, VARIABLES, ModelConfig, steps_to
+from loocas.config import TRAINING_STEPS, TRAIN_YEARS, VALIDATION_YEAR, VARIABLES, ModelConfig, steps_to
 from loocas.data.datasets import OneStepPairs, RolloutWindows, ShuffledStarts, StepLengthBatches, spread_starts
 from loocas.data.stats import Normalizer
 from loocas.data.store import ERA5Store
@@ -54,15 +54,15 @@ def random_loops(seed: int, step: int) -> int:
 def rollout_plan(c: dict, step: int, seed: int) -> Tuple[List[Tuple[int, int]], int]:
     """Forecast steps for one update, and the first of them that is trained. Depends only on the step, so all GPUs agree."""
     if c["type"] == "ensemble_rollout":  # 4 steps (2 days) growing to all steps
-        full = steps_to(24 * c["days"])
+        full = steps_to(24 * c["days"], TRAINING_STEPS)
         return full[:min(len(full), 4 + round(4 * step / max(1, c["ramp"])))], 0
     if "window" not in c:  # short forecasts first, then long ones
-        return steps_to(24 * (c["short_days"] if step < c["short_share"] * c["steps"] else c["days"])), 0
+        return steps_to(24 * (c["short_days"] if step < c["short_share"] * c["steps"] else c["days"]), TRAINING_STEPS), 0
     rng = np.random.default_rng([seed, 14, step])
     if rng.random() < c["anchor_share"]:  # the first days, to keep their quality
-        return list(STEPS[:c["anchor_steps"]]), 0
-    n = int(rng.integers(c["anchor_steps"] + 1, len(steps_to(24 * c["days"])) + 1))
-    return list(STEPS[:n]), n - c["window"]  # run freely up to the window, then train through it
+        return list(TRAINING_STEPS[:c["anchor_steps"]]), 0
+    n = int(rng.integers(c["anchor_steps"] + 1, len(steps_to(24 * c["days"], TRAINING_STEPS)) + 1))
+    return list(TRAINING_STEPS[:n]), n - c["window"]  # run freely up to the window, then train through it
 
 
 class Trainer:
@@ -152,7 +152,7 @@ class Trainer:
             ensemble, year = c["type"] == "ensemble_rollout", int(str(self.store.times[-1])[:4])
             lead = 24 * c.get("days", 1)
             data = RolloutWindows(self.store, lead, spread_starts(self.store, year, 16 if ensemble else 64, lead))
-            plans = [steps_to(lead)] if "days" in c else [[(12, 12)], [(24, 24)]]
+            plans = [steps_to(lead, TRAINING_STEPS)] if "days" in c else [[(12, 12)], [(24, 24)]]
             found: Dict[int, torch.Tensor] = {}
             for steps in plans:  # one forecast, or one for each step length
                 scores = forecast_scores(self.model, self.norm, data, steps, 8 if ensemble else 0, self.rank, self.world)
@@ -243,7 +243,7 @@ class Trainer:
         ensemble = c["type"].startswith("ensemble")
         leads = [24, 72, 120, 240] if ensemble or "window" in c else [24, 72, 120]
         data = RolloutWindows(self.validation, leads[-1], spread_starts(self.validation, VALIDATION_YEAR, 32 if ensemble else 64, leads[-1]))
-        scores = forecast_scores(self.model, self.norm, data, steps_to(leads[-1]), 8 if ensemble else 0, self.rank, self.world)
+        scores = forecast_scores(self.model, self.norm, data, steps_to(leads[-1], TRAINING_STEPS), 8 if ensemble else 0, self.rank, self.world)
         ratio = relative_to_ifs(scores, leads, 8 if ensemble else 0)
         score, power = float(ratio.mean()), scores[leads[-1]]["power"]
         if (c["type"] == "ensemble_rollout" and float(scores[120]["power"].max()) > 1.5) or ("window" in c and float(power.min()) < 0.19):

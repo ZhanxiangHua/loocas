@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from loocas.evaluation.evaluate import every_nth
-from loocas.config import ATTENTION_ONLY, STEPS, ModelConfig, saved_config, steps_to
+from loocas.config import ATTENTION_ONLY, STEPS, TRAINING_STEPS, ModelConfig, saved_config, steps_to
 from loocas.data.download import coarsen_2x, quarter_degree_weights, recent_times
 from loocas.data.stats import KEYS, Normalizer
 from loocas.data.store import ERA5Store, check_times, forecast_starts, times_of_year
@@ -121,8 +121,9 @@ class TestNumbers(unittest.TestCase):
         self.assertTrue(torch.allclose(fair_crps(e), e.abs().mean(0) - spread))
 
     def test_steps(self):
-        """12-hour steps to day 3, then 24-hour steps to day 14."""
-        self.assertEqual((len(STEPS), STEPS[5], STEPS[6], STEPS[-1]), (17, (12, 72), (24, 96), (24, 336)))
+        """12-hour steps to day 4, then 24-hour steps to day 14; the models were trained with a change at day 3."""
+        self.assertEqual((len(STEPS), STEPS[7], STEPS[8], STEPS[-1]), (18, (12, 96), (24, 120), (24, 336)))
+        self.assertEqual((len(TRAINING_STEPS), TRAINING_STEPS[5], TRAINING_STEPS[6]), (17, (12, 72), (24, 96)))
         self.assertEqual(past_hours(STEPS), [-12, 0])
         self.assertEqual(steps_to(24), [(12, 12), (12, 24)])
 

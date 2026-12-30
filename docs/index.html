@@ -289,14 +289,14 @@ footer p+p{margin-top:10px}
 <section class="speed night" id="speed" aria-labelledby="speed-title">
 <div class="inner">
 <h2 id="speed-title">Small and fast</h2>
-<dl class="facts"><div><dt>9.9M</dt><dd>parameters, 40 MB per checkpoint</dd></div><div><dt>11.3 s</dt><dd>for 50 members and 10 days on one A100</dd></div><div><dt>8.3 s</dt><dd>for 50 members and 14 days on one H100</dd></div><div><dt>~170 h</dt><dd>of A100 time to train the ensemble, all stages</dd></div></dl>
+<dl class="facts"><div><dt>9.9M</dt><dd>parameters, 40 MB per checkpoint</dd></div><div><dt>12.1 s</dt><dd>for 50 members and 10 days on one A100</dd></div><div><dt>8.8 s</dt><dd>for 50 members and 14 days on one H100</dd></div><div><dt>~170 h</dt><dd>of A100 time to train the ensemble, all stages</dd></div></dl>
 <div class="race-head"><h3>A race in real time</h3><p>Fifty ten-day forecasts on one A100. Each square is one day of one member, and the clock is not sped up.</p><button class="button" id="race-again">Start again</button><span class="when" id="race-clock"></span></div>
 <div id="race"></div>
 <p class="muted">Measured on one A100 with 80 GB, each model at its fastest batch size, Loocas with our own engine. The other three are more accurate, and some use a finer grid.</p>
 <div class="figure-one">
 <div class="race-head"><h3>Size, speed and skill</h3><p>Lower left is smaller and faster. Colour and numbers show the skill: how much lower the error is than that of the IFS.</p><button class="button" id="frontier-again">Play again</button></div>
-<div class="panels"><figure><figcaption>Deterministic forecasts, RMSE against IFS-HRES</figcaption><svg id="frontier-det" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 11.1 seconds with our engine; Sonny 23.6 and 30; GraphCast 36.7 and 813; Pangu-Weather 64 and 382; ArchesWeather 339 and 84; Stormer 469 and 2,447; FuXi 3,130 and 1,394."></svg></figure>
-<figure><figcaption>Ensembles, CRPS against IFS-ENS</figcaption><svg id="frontier-ens" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 11.3 seconds with our engine; U-Cast 3,580 and 36; ArchesWeatherGen 384 and 358; GenCast 57 and 96,343."></svg></figure></div>
+<div class="panels"><figure><figcaption>Deterministic forecasts, RMSE against IFS-HRES</figcaption><svg id="frontier-det" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 11.9 seconds with our engine; Sonny 23.6 and 30; GraphCast 36.7 and 813; Pangu-Weather 64 and 382; ArchesWeather 339 and 84; Stormer 469 and 2,447; FuXi 3,130 and 1,394."></svg></figure>
+<figure><figcaption>Ensembles, CRPS against IFS-ENS</figcaption><svg id="frontier-ens" viewBox="0 0 580 420" role="img" aria-label="Parameters against time for 50 ten-day forecasts. Loocas 9.9 million and 12.1 seconds with our engine; U-Cast 3,580 and 36; ArchesWeatherGen 384 and 358; GenCast 57 and 96,343."></svg></figure></div>
 <p class="muted">Skill is the mean over days 1 to 10 of 2020 and eight variables. <span data-preprint></span></p>
 </div>
 </div>
@@ -325,7 +325,7 @@ footer p+p{margin-top:10px}
 
 <section class="stop" data-stop="weather"><div class="plate">
 <h2>Two weeks from one starting point</h2>
-<p>This is the forecast from the animation above, started on 16 September 2020. Seventeen calls of the network carry it to day 14. A single member should not match the real weather that far ahead, but it should still look like weather.</p>
+<p>This is the forecast from the animation above, started on 16 September 2020. Eighteen calls of the network carry it to day 14. A single member should not match the real weather that far ahead, but it should still look like weather.</p>
 <div class="dial">
 <div class="row"><span class="when" id="weather-when" aria-live="off"></span></div>
 <div class="row"><button class="play" data-play="weather">Pause</button><input type="range" id="weather-time" min="0" max="336" step="1" value="0" aria-label="Forecast time in hours"></div>
@@ -348,8 +348,8 @@ footer p+p{margin-top:10px}
 <div class="row"><span class="when" id="storm-when"></span></div>
 <div class="row muted"><label><input type="checkbox" id="with-loocas" checked><i class="key" style="background:#1d5fb8"></i>Loocas</label><label><input type="checkbox" id="with-ifs"><i class="key" style="background:#d2560f"></i>IFS-ENS</label><span><i class="key" style="background:#14263a;outline:1px solid #e6eef1"></i>Observed</span></div>
 </div>
-<div class="scroll"><table><tr><th>Mean track error, km</th><th>24 h</th><th>48 h</th><th>72 h</th><th>120 h</th></tr><tr><td><b>Loocas</b></td><td><b>74</b></td><td><b>125</b></td><td><b>219</b></td><td><b>725</b></td></tr><tr><td>IFS-ENS</td><td>90</td><td>179</td><td>280</td><td>777</td></tr></table></div>
-<p class="muted">All starts at 00 UTC for the Atlantic hurricanes of 2020, scored against IBTrACS: 75 at 24 hours, 24 at 120 hours. The lead of Loocas is clear for the first three days and within chance at 120 hours. The grid is too coarse for the strength of a hurricane, so only the track is scored. Marco and Nana are missing from the list, because Loocas has no closed low for them.</p>
+<div class="scroll"><table><tr><th>Mean track error, km</th><th>24 h</th><th>48 h</th><th>72 h</th><th>120 h</th></tr><tr><td><b>Loocas</b></td><td><b>75</b></td><td><b>123</b></td><td><b>216</b></td><td><b>716</b></td></tr><tr><td>IFS-ENS</td><td>90</td><td>179</td><td>280</td><td>783</td></tr></table></div>
+<p class="muted">All starts at 00 UTC for the Atlantic hurricanes of 2020, scored against IBTrACS: 75 at 24 hours, 23 at 120 hours. The lead of Loocas is clear for the first three days and within chance at 120 hours. The grid is too coarse for the strength of a hurricane, so only the track is scored. Marco and Nana are missing from the list, because Loocas has no closed low for them.</p>
 </div></section>
 
 </div>
@@ -653,7 +653,7 @@ let running = !calm, seen = true, rest = 0, grab = null, fade = 0;
 $("parts").insertAdjacentHTML("beforeend", PARTS.map(([name], i) => `<button data-part="${i}">${name.includes("Pass") ? `<span class="long">Pass </span>${name.slice(5)}` : name}</button>`).join(""));
 function run(on) { running = on; $("machine-play").textContent = on ? "Pause" : "Play"; }
 $("machine-play").onclick = () => run(!running);
-document.querySelectorAll("[data-part]").forEach(b => b.onclick = () => { machine.step = PARTS[b.dataset.part][1] + STEP.trail / 2; machine.speed = 1 / 17; rest = 0; panel(); });
+document.querySelectorAll("[data-part]").forEach(b => b.onclick = () => { machine.step = PARTS[b.dataset.part][1] + STEP.trail / 2; machine.speed = 1 / 18; rest = 0; panel(); });
 function caption(text) {                                             // fade between two captions
   if ($("caption").dataset.next === text) return;
   $("caption").dataset.next = text; $("caption").style.opacity = 0; clearTimeout(fade); fade = setTimeout(() => { $("caption").textContent = text; $("caption").style.opacity = 1; }, 180);
@@ -661,7 +661,7 @@ function caption(text) {                                             // fade bet
 function panel() {
   const s = machine.state(), day = s.hours / 24;
   write("count-day", "Day " + (day % 1 ? day.toFixed(1) : day)); write("count-calls", String(s.blocks));
-  caption(s.done ? "14 days in 17 calls. With 50 members, this takes 8.3 seconds on one H100" : s.call === 0 ? CAPTIONS[s.part] : s.call < 3 ? "Every step runs through the same loop" : "578 block calls for 14 days, and only four blocks to store");
+  caption(s.done ? "14 days in 18 calls. With 50 members, this takes 8.8 seconds on one H100" : s.call === 0 ? CAPTIONS[s.part] : s.call < 3 ? "Every step runs through the same loop" : "612 block calls for 14 days, and only four blocks to store");
   document.querySelectorAll("[data-part]").forEach((b, i) => { const now = String(i === s.part); if (b.getAttribute("aria-current") !== now) b.setAttribute("aria-current", now); });
 }
 let before = 0;
@@ -669,7 +669,7 @@ function turnMachine(time) {
   requestAnimationFrame(turnMachine);
   const seconds = Math.min(.05, (time - before) / 1000); before = time;
   if (!seen) return;
-  if (running) { machine.advance(seconds); if (machine.state().done) { rest += seconds; if (rest > 6) { rest = 0; machine.step = 0; machine.speed = 1 / 17; } } }
+  if (running) { machine.advance(seconds); if (machine.state().done) { rest += seconds; if (rest > 6) { rest = 0; machine.step = 0; machine.speed = 1 / 18; } } }
   panel(); machine.render();
 }
 $("machine-lines").onpointerdown = e => { grab = {x: e.clientX, y: e.clientY, yaw: machine.yaw, pitch: machine.pitch}; $("machine-lines").setPointerCapture(e.pointerId); };
@@ -719,9 +719,9 @@ document.querySelectorAll("[data-preprint]").forEach(e => { e.innerHTML = PREPRI
 
 /* ---- Speed. Numbers of Figure 1 and Table "speed" of the paper: one A100 (80 GB), 50 ten-day forecasts ---- */
 const SPEED = {                                                      // name, million parameters, seconds, skill in percent, mark
-  det: {end: 9000, top: 18.6, engine: 11.1, models: [["Loocas", 9.9, 20.9, 12.7, "star"], ["Sonny", 23.6, 30, 5.4, "circle"], ["ArchesWeather-Mx4", 338.6, 83.6, 13.6, "up"], ["Pangu-Weather", 64, 381.6, 7.4, "diamond"], ["GraphCast", 36.7, 813.3, 15.2, "square"], ["FuXi", 3130, 1393.9, 18.6, "plus"], ["Stormer", 468.8, 2446.9, 14.9, "down"]]},
-  ens: {end: 900000, top: 10.7, engine: 11.3, models: [["Loocas", 9.9, 21.5, 6.3, "star"], ["U-Cast", 3580, 36.4, 10.1, "circle"], ["ArchesWeatherGen", 383.8, 357.7, 8.7, "up"], ["GenCast", 57, 96343.3, 10.7, "square"]]}};
-const RACE = [["Loocas", "9.9 million parameters", 11.3], ["U-Cast", "3,580 million parameters", 36.4], ["ArchesWeatherGen", "384 million parameters", 357.7], ["GenCast", "57 million parameters", 96343.3]];
+  det: {end: 9000, top: 18.6, engine: 11.9, models: [["Loocas", 9.9, 22.5, "13.0", "star"], ["Sonny", 23.6, 30, 5.4, "circle"], ["ArchesWeather-Mx4", 338.6, 83.6, 13.6, "up"], ["Pangu-Weather", 64, 381.6, 7.4, "diamond"], ["GraphCast", 36.7, 813.3, 15.2, "square"], ["FuXi", 3130, 1393.9, 18.6, "plus"], ["Stormer", 468.8, 2446.9, 14.9, "down"]]},
+  ens: {end: 900000, top: 10.7, engine: 12.1, models: [["Loocas", 9.9, 23.3, 6.5, "star"], ["U-Cast", 3580, 36.4, 10.1, "circle"], ["ArchesWeatherGen", 383.8, 357.7, 8.7, "up"], ["GenCast", 57, 96343.3, 10.7, "square"]]}};
+const RACE = [["Loocas", "9.9 million parameters", 12.1], ["U-Cast", "3,580 million parameters", 36.4], ["ArchesWeatherGen", "384 million parameters", 357.7], ["GenCast", "57 million parameters", 96343.3]];
 $("race").innerHTML = RACE.map(([name, size], i) => `<div class="lane${i ? "" : " ours"}"><div><b>${name}</b><small>${size}</small></div><canvas></canvas><div class="state"></div></div>`).join("");
 const lanes = [...document.querySelectorAll(".lane")].map((e, i) => ({canvas: e.querySelector("canvas"), state: e.querySelector(".state"), seconds: RACE[i][2]}));
 let raceStart = null, raceSeen = false;
@@ -738,7 +738,7 @@ function raceFrame(now) {
       l.drawn = filled; l.rounds = rounds;
     }
     const left = l.seconds - t;
-    const text = !i ? (rounds ? `${rounds} × done<small>11.3 s each</small>` : `${Math.max(0, left).toFixed(1)} s to go`) : left <= 0 ? `Done<small>in ${l.seconds.toFixed(0)} s</small>` : l.seconds > 3600 ? `Done ${arrival((l.from || Date.now()) + l.seconds * 1000)}<small>${(100 * part).toFixed(3)}% so far</small>` : `${left < 60 ? left.toFixed(0) + " s" : minutes(left) + " min"} to go<small>${(100 * part).toFixed(part < .1 ? 1 : 0)}% so far</small>`;
+    const text = !i ? (rounds ? `${rounds} × done<small>12.1 s each</small>` : `${Math.max(0, left).toFixed(1)} s to go`) : left <= 0 ? `Done<small>in ${l.seconds.toFixed(0)} s</small>` : l.seconds > 3600 ? `Done ${arrival((l.from || Date.now()) + l.seconds * 1000)}<small>${(100 * part).toFixed(3)}% so far</small>` : `${left < 60 ? left.toFixed(0) + " s" : minutes(left) + " min"} to go<small>${(100 * part).toFixed(part < .1 ? 1 : 0)}% so far</small>`;
     if (l.text !== text) { l.text = text; l.state.innerHTML = text; }
   });
 }
@@ -750,7 +750,7 @@ sizeLanes(); addEventListener("resize", sizeLanes);
 const opened = performance.now();
 function runSpeed(now) {
   requestAnimationFrame(runSpeed); if (raceSeen) raceFrame(performance.now());
-  if (seen) { const rounds = (performance.now() - opened) / 11300; write("ticker", String(Math.floor(rounds))); write("ticker-word", Math.floor(rounds) === 1 ? "ensemble" : "ensembles"); $("ticker-bar").style.transform = `scaleX(${(rounds % 1).toFixed(3)})`; }
+  if (seen) { const rounds = (performance.now() - opened) / 12100; write("ticker", String(Math.floor(rounds))); write("ticker-word", Math.floor(rounds) === 1 ? "ensemble" : "ensembles"); $("ticker-bar").style.transform = `scaleX(${(rounds % 1).toFixed(3)})`; }
 }
 requestAnimationFrame(runSpeed);
 

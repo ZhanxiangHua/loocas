@@ -127,7 +127,7 @@ uv run torchrun --standalone --nproc_per_node=4 -m loocas train --data-dir data/
 |:--|:--|:--|
 | `loops` | 4 | how often the shared blocks are applied in one forecast step; fixed, because every pass has its own 7×7 filters |
 | `grid_state_channels` | 192 | size of the loop's second state, which keeps every grid cell; 0 = attention blocks only, as in the first version |
-| `STEPS` | 12 h to day 3, then 24 h | 17 forecast steps to day 14 |
+| `STEPS` | 12 h to day 4, then 24 h | 18 forecast steps to day 14 |
 | `noise_factor` | 0.235 | overall noise scale, as in SDL; learned gains decide how much is used |
 | `spectral` | 0.3 or 0.5 | weight of the loss that keeps small scales realistic |
 | `ema` | 0.9995 | averaging of the weights; the averaged model is validated and saved |

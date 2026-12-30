@@ -53,20 +53,20 @@ Ensemble, 50 members, CRPS:
 
 | Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
 |:--|--:|--:|--:|--:|--:|--:|
-| IFS-ENS | 15 of 19 (-7.0%) | 19 of 19 (-6.1%) | 19 of 19 (-4.9%) | 19 of 19 (-4.2%) | 19 of 19 (-2.9%) | 19 of 19 (-1.8%) |
-| GenCast | 0 of 19 (+14.8%) | 0 of 19 (+5.1%) | 0 of 19 (+3.5%) | 0 of 19 (+2.2%) | 0 of 19 (+1.2%) | 0 of 19 (+0.8%) |
-| NeuralGCM-ENS | 9 of 15 (-1.9%) | 6 of 15 (+1.1%) | 0 of 15 (+2.0%) | 0 of 15 (+1.4%) | 1 of 15 (+0.8%) | 4 of 15 (+0.2%) |
-| Sonny-ENS | 3 of 19 (+4.1%) | 3 of 19 (+2.9%) | 2 of 19 (+2.6%) | 2 of 19 (+2.0%) | 2 of 19 (+1.1%) | 3 of 19 (+0.3%) |
+| IFS-ENS | 15 of 19 (-7.0%) | 19 of 19 (-6.1%) | 19 of 19 (-5.1%) | 19 of 19 (-4.4%) | 19 of 19 (-3.0%) | 19 of 19 (-1.8%) |
+| GenCast | 0 of 19 (+14.8%) | 0 of 19 (+5.1%) | 0 of 19 (+3.3%) | 0 of 19 (+2.0%) | 0 of 19 (+1.0%) | 0 of 19 (+0.8%) |
+| NeuralGCM-ENS | 9 of 15 (-1.9%) | 6 of 15 (+1.1%) | 0 of 15 (+1.7%) | 1 of 15 (+1.2%) | 1 of 15 (+0.7%) | 5 of 15 (+0.1%) |
+| Sonny-ENS | 3 of 19 (+4.1%) | 3 of 19 (+2.9%) | 2 of 19 (+2.4%) | 2 of 19 (+1.8%) | 2 of 19 (+0.9%) | 3 of 19 (+0.2%) |
 
 Deterministic forecast, RMSE:
 
 | Loocas is better than | Day 1 | Day 3 | Day 5 | Day 7 | Day 10 | Day 14 |
 |:--|--:|--:|--:|--:|--:|--:|
-| IFS-HRES | 19 of 19 (-11.9%) | 19 of 19 (-11.6%) | 19 of 19 (-11.8%) | 19 of 19 (-12.7%) | 19 of 19 (-12.4%) | – |
-| IFS-ENS mean | 16 of 19 (-7.5%) | 17 of 19 (-3.9%) | 5 of 19 (+1.2%) | 0 of 19 (+6.4%) | 0 of 19 (+13.8%) | 0 of 19 (+19.4%) |
-| GraphCast | 1 of 19 (+14.7%) | 0 of 19 (+5.9%) | 0 of 19 (+3.2%) | 13 of 19 (-0.0%) | 17 of 19 (-2.5%) | – |
-| Pangu-Weather | 4 of 19 (+0.8%) | 18 of 19 (-2.6%) | 19 of 19 (-5.2%) | 19 of 19 (-7.8%) | 19 of 19 (-9.4%) | – |
-| Stormer | 10 of 19 (-0.7%) | 8 of 19 (-0.5%) | 4 of 19 (+1.3%) | 1 of 19 (+3.7%) | 0 of 19 (+8.4%) | 0 of 19 (+13.3%) |
+| IFS-HRES | 19 of 19 (-11.9%) | 19 of 19 (-11.6%) | 19 of 19 (-12.4%) | 19 of 19 (-13.3%) | 19 of 19 (-12.9%) | – |
+| IFS-ENS mean | 16 of 19 (-7.5%) | 17 of 19 (-3.9%) | 9 of 19 (+0.5%) | 0 of 19 (+5.7%) | 0 of 19 (+13.2%) | 0 of 19 (+18.7%) |
+| GraphCast | 1 of 19 (+14.7%) | 0 of 19 (+5.9%) | 0 of 19 (+2.5%) | 16 of 19 (-0.6%) | 17 of 19 (-3.0%) | – |
+| Pangu-Weather | 4 of 19 (+0.8%) | 18 of 19 (-2.6%) | 19 of 19 (-5.8%) | 19 of 19 (-8.4%) | 19 of 19 (-9.9%) | – |
+| Stormer | 10 of 19 (-0.7%) | 8 of 19 (-0.5%) | 5 of 19 (+0.6%) | 2 of 19 (+3.1%) | 0 of 19 (+7.8%) | 0 of 19 (+12.7%) |
 <!-- /RESULTS -->
 
 ERA5 as truth favours models trained on ERA5 over IFS, mostly on the first day. All choices were made on 2019; 2020 was only used for the final scores. Our forecasts are converted from 1.4° to the WeatherBench grid with cubic interpolation.
@@ -80,12 +80,12 @@ Seconds per forecast on one GPU, without loading data and after the first call, 
 
 | GPU | 50 members, 14 days: turbo | standard | 1 member, 60 steps of 12 h: turbo | standard |
 |:--|--:|--:|--:|--:|
-| H100 (80 GB) | 8.3 | 27.1 | 0.68 | 2.4 |
-| A100 (40 GB) | 15.1 | 47.9 | 1.28 | 4.0 |
-| L40 (48 GB) | 24.3 | 71.2 | 1.51 | 3.4 |
-| V100 (32 GB) | 58.5 | – | 4.5 | 43.1 |
+| H100 (80 GB) | 8.8 | 28.7 | 0.68 | 2.5 |
+| A100 (40 GB) | 16.1 | 50.8 | 1.28 | 4.1 |
+| L40 (48 GB) | 25.7 | 75.6 | 1.51 | 3.4 |
+| V100 (32 GB) | 62.9 | – | 4.6 | 43.5 |
 
-The V100 has no hardware for bfloat16, the 16-bit format of the standard engine. PyTorch emulates it, which explains the 43.1 s, and 50 members
+The V100 has no hardware for bfloat16, the 16-bit format of the standard engine. PyTorch emulates it, which explains the 43.5 s, and 50 members
 run out of memory. The L40 was allowed to cool between the runs, because a hot card slows down.
 
 The 50 members run in batches of 26 and 24. The turbo engine needs up to 9.6 GB of GPU memory in this test (V100: 10.7 GB), the standard engine 14.1 GB.
@@ -111,7 +111,7 @@ decoder ◄───────────────────────
    └─► change over the next 12 or 24 hours
 ```
 
-One call of the network is one forecast step: 12 hours up to day 3, then 24 hours. A 14-day forecast takes 17 steps.
+One call of the network is one forecast step: 12 hours up to day 4, then 24 hours. A 14-day forecast takes 18 steps.
 
 - **Shared weights.** The entry block prepares the input for the loop, and the exit block reads the results of all passes. They reuse blocks A
   and B, so ten block calls share two sets of weights.

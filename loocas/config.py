@@ -45,14 +45,23 @@ TRAIN_YEARS: List[int] = list(range(1979, 2019))
 VALIDATION_YEAR, TEST_YEAR = 2019, 2020
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Forecast steps: 12 h steps to day 3, then 24 h steps to day 14. One entry = (step length in hours, lead time in hours).
+# Forecast steps: 12 h steps to SWITCH_DAY, then 24 h steps to day 14. One entry = (step length in hours, lead time in hours).
+# The models were trained, and the loop and noise studies made, with a change at day 3 (TRAINING_STEPS).
 # ---------------------------------------------------------------------------------------------------------------------
-STEPS: Tuple[Tuple[int, int], ...] = tuple([(12, h) for h in range(12, 73, 12)] + [(24, h) for h in range(96, 337, 24)])
+SWITCH_DAY = 4                                           # chosen on 2019
 
 
-def steps_to(lead_hours: int) -> List[Tuple[int, int]]:
-    """The part of the forecast schedule that ends at `lead_hours`."""
-    return [(dt, lead) for dt, lead in STEPS if lead <= lead_hours]
+def schedule(switch_day: int, days: int = 14) -> Tuple[Tuple[int, int], ...]:
+    """12 h steps to `switch_day`, then 24 h steps."""
+    return tuple([(12, h) for h in range(12, 24 * switch_day + 1, 12)] + [(24, h) for h in range(24 * switch_day + 24, 24 * days + 1, 24)])
+
+
+STEPS, TRAINING_STEPS = schedule(SWITCH_DAY), schedule(3)
+
+
+def steps_to(lead_hours: int, steps: Tuple[Tuple[int, int], ...] = STEPS) -> List[Tuple[int, int]]:
+    """The part of a schedule that ends at `lead_hours`."""
+    return [(dt, lead) for dt, lead in steps if lead <= lead_hours]
 
 
 @dataclass(frozen=True)

@@ -16,7 +16,7 @@ import numpy as np
 import torch
 import torch.distributed as dist
 
-from loocas.config import VALIDATION_YEAR, steps_to
+from loocas.config import TRAINING_STEPS, VALIDATION_YEAR, steps_to
 from loocas.data.datasets import ERA5Store, RolloutWindows, spread_starts
 from loocas.model.checkpoint import load_model
 from loocas.training.validate import IFS_2020, NAMES, forecast_scores, relative_to_ifs
@@ -55,7 +55,7 @@ def main() -> None:
     found = json.loads(a.out.read_text()) if a.out.exists() else {}
     for entry in a.models:  # results are added to those in the file
         model, norm = load_model(entry, device)
-        scores = forecast_scores(model.eval(), norm, data, steps_to(240), 0, rank, world)
+        scores = forecast_scores(model.eval(), norm, data, steps_to(240, TRAINING_STEPS), 0, rank, world)
         ratio = relative_to_ifs(scores, [24 * d for d in DAYS], 0)
         found[entry] = {"days": DAYS, "starts": len(data), "ratio": ratio.tolist(),
                         "not_better": [[v for v, x in zip(IFS_2020["hres_rmse"], r) if x >= 1] for r in ratio], "score": [float(r.mean()) for r in ratio], "wins": [int((r < 1).sum()) for r in ratio],
