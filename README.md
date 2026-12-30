@@ -108,7 +108,7 @@ Seconds per forecast on one GPU, without loading data and after the first call, 
 | V100 (32 GB) | 62.9 | – | 4.6 | 43.5 |
 
 The V100 has no hardware for bfloat16, the 16-bit format of the standard engine. PyTorch emulates it, which explains the 43.5 s, and 50 members
-run out of memory. The L40 was allowed to cool between the runs, because a hot card slows down.
+run out of memory.
 
 The 50 members run in batches of 26 and 24. The turbo engine needs up to 9.6 GB of GPU memory in this test (V100: 10.7 GB), the standard engine 14.1 GB.
 
