@@ -278,55 +278,34 @@ def coastline(path: Path = COAST):
 
 
 def heatwave() -> None:
-    """Figure: Pacific Northwest, June 2021. Maps from six days before, and the land mean of the box by starting day."""
+    """Figure: 17 heatwaves. Share of members that reach the peak or miss it by at most 1 degree, by starting day and by event."""
     sys.path.insert(0, str(REPO / "experiments/heatwave"))
-    from run import EVENTS, box_weights
-    name = "pacific_northwest_2021"
-    if not (PLACES.heatwave_dir / f"{name}_loocas.npz").exists():
+    from run import land_means, title
+    if not (PLACES.heatwave_dir / "germany_2022_loocas.npz").exists():
         print("heatwave figure: waiting for results")
         return
-    o, ours = np.load(PLACES.heatwave_dir / f"{name}_observed.npz"), np.load(PLACES.heatwave_dir / f"{name}_loocas.npz")["loocas"] - 273.15
-    ifs, era5, lat, lon = o["ifs"] - 273.15, o["era5"] - 273.15, o["lat"], o["lon"]
-    _, _, south, north, west, east = EVENTS[name]
-    fig = plt.figure(figsize=(6.5, 3.9), constrained_layout=True)
-    grid = fig.add_gridspec(2, 5, height_ratios=[1, 1.05])
-    ramp = LinearSegmentedColormap.from_list("t", ["#fff6ee", "#fbc9a9", "#f47230", "#b23f08", "#4f1a00"])
-    signed = LinearSegmentedColormap.from_list("d", ["#0c3a75", "#257de0", "#a9cbf3", "#ffffff", "#fbc9a9", "#f47230", "#8f3407"])
-    columns = np.nonzero((lon >= west % 360 - 3) & (lon <= east % 360 + 3))[0]
-    rows = np.nonzero((lat >= south - 3) & (lat <= north + 3))[0]
-    ahead = {"Loocas": ours[5].mean(0), "IFS-ENS": ifs[5].mean(0)}      # ensemble means of the forecasts from six days before
-    maps = [("ERA5", era5), *ahead.items(), *((f"{k} \u2212 ERA5", x - era5) for k, x in ahead.items())]
-    axes = [fig.add_subplot(grid[0, i]) for i in range(5)]
-    images = []
-    for i, (ax, (title, x)) in enumerate(zip(axes, maps)):  # one map each: three temperatures, two errors
-        colours = {"cmap": ramp, "vmin": 5, "vmax": 45} if i < 3 else {"cmap": signed, "vmin": -8, "vmax": 8}
-        images.append(ax.pcolormesh(lon[columns] - 360, lat[rows], x[np.ix_(columns, rows)].T, shading="nearest", rasterized=True, **colours))
-        for xy in coastline():
-            ax.plot(xy[:, 0], xy[:, 1], color=INK, lw=0.5)
-        ax.plot([west, east, east, west, west], [south, south, north, north, south], color=INK, lw=0.7, ls=(0, (4, 2)))
-        ax.set(xlim=(west - 1, east + 1), ylim=(south - 1, north + 1), xticks=[-130, -110], yticks=[40, 50, 60])
-        ax.set_title(title, fontsize=7.5)
-        ax.tick_params(labelleft=i == 0)
-        ax.set_aspect(1 / np.cos(np.deg2rad(52)))
-        ax.spines[:].set_visible(True)
-    for im, part, label in ((images[0], axes[:3], "2 m temperature (°C)"), (images[3], axes[3:], "Error (°C)")):  # one colour bar below each group
-        bar = fig.colorbar(im, ax=part, location="bottom", shrink=0.6, aspect=26, pad=0.02)
-        bar.set_label(label)
-        bar.outline.set_visible(False)
-    w, ax = box_weights(name, lat, lon, o["land"]), fig.add_subplot(grid[1, :])
-    truth = (era5 * w).sum()
-    for x, colour, shift, label in ((ours, BLUE, -0.16, "Loocas"), (ifs, ORANGE, 0.16, "IFS-ENS")):  # members as a box: 5-95% and middle half
-        mean, days = (x * w).sum((-2, -1)), np.arange(1, 11) + shift
-        q = np.quantile(mean, [0.05, 0.25, 0.5, 0.75, 0.95], axis=1)
-        ax.vlines(days, q[0], q[4], color=colour, lw=1.4)
-        ax.vlines(days, q[1], q[3], color=colour, lw=6, label=label)
-        ax.scatter(days, q[2], s=9, color="white", zorder=3)
-    ax.axhline(truth, color=INK, lw=1, ls=(0, (4, 3)))
-    ax.text(10.55, truth + 0.15, "ERA5", ha="left", fontsize=7)
-    ax.set(xlim=(10.6, 0.4), xticks=range(1, 11), xlabel="Start of the forecast (days before the peak)", ylabel="Land mean in the box (°C)")
+    names, truth, members = land_means(PLACES.heatwave_dir)
+    gap, days = members - truth[:, None, None], np.arange(1, 11)            # (model, event, day, member)
+    fig, (ax, right) = plt.subplots(1, 2, figsize=(6.5, 2.95), constrained_layout=True, width_ratios=[1.1, 1])
+    for limit, style, face in ((0, "-", None), (-1, (0, (3, 1.5)), "white")):  # at least as warm as ERA5, and at most 1 degree colder
+        for share, colour, label in zip((gap >= limit).mean((1, 3)) * 100, (BLUE, ORANGE), ("Loocas", "IFS-ENS")):
+            ax.plot(days, share, color=colour, lw=1.6, ls=style, marker="o", ms=4, mfc=face or colour, mec=colour, label=None if limit else label)
+    ax.text(4.9, 66, "at most 1 °C colder than ERA5", fontsize=7)
+    ax.text(1, 3, "at least as warm as ERA5", fontsize=7)
+    ax.set(xticks=days, xlim=(0.6, 10.4), ylim=(0, 100), xlabel="Start of the forecast (days before the peak)", ylabel="Members (%)")
+    ax.set_title("(a) Mean of 17 heatwaves", loc="left")
     ax.grid(axis="y", color=GRID, lw=0.5)
-    ax.legend(frameon=False, loc="lower right", fontsize=7)
-    fig.savefig(PLACES.out / "heatwave.pdf", dpi=300)
+    ax.legend(frameon=False, loc="upper right", fontsize=7)
+    share = (gap[:, :, :5] >= -1).mean((2, 3)) * 100                         # starts 1 to 5 days before the peak
+    for row, e in enumerate(np.argsort(share[0] - share[1])):               # the largest lead of Loocas at the top
+        right.plot(share[:, e], [row, row], color="#c9c8c4", lw=1.6, zorder=1)
+        for x, colour in zip(share[::-1, e], (ORANGE, BLUE)):
+            right.scatter(x, row, s=20, color=colour, zorder=2)
+    right.set(yticks=range(len(names)), yticklabels=[title(names[e]) for e in np.argsort(share[0] - share[1])], xlim=(-3, 103), xlabel="Members at most 1 °C colder than ERA5 (%)")
+    right.set_title("(b) By event, mean of days 1 to 5", loc="left")
+    right.tick_params(axis="y", length=0, labelsize=6.8)
+    right.grid(axis="x", color=GRID, lw=0.5)
+    fig.savefig(PLACES.out / "heatwave.pdf")
 
 
 def cyclones() -> None:

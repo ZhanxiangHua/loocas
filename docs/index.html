@@ -140,13 +140,16 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin:0 
 .legendbox div{height:9px;margin:7px 0 4px}
 .legendbox p{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 
-/* the heatwave */
+/* the heatwaves */
 .heat-bar{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:end;margin-top:30px}
 .heat-day{flex:1 1 280px;max-width:420px}
 .heat-day b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
 .heat-day input{width:100%}
-.heat-bar .row,#heat-places{display:flex;flex-wrap:wrap;gap:8px}
-#heat-places{margin-top:14px}
+.heat-bar .row{display:flex;flex-wrap:wrap;gap:8px}
+.heat-pick{font-weight:640}
+.heat-pick select{margin-left:8px}
+.chart .heat-bar{margin-top:18px}
+.heat-legend{margin-top:34px}
 .pick{font:600 14.5px/1.2 Archivo,sans-serif;color:var(--ink);background:none;border:1.5px solid var(--ink);padding:9px 13px;min-height:40px;cursor:pointer}
 .pick:hover{background:rgba(var(--good),.12)}
 .pick[aria-pressed=true]{background:var(--ink);color:var(--surface)}
@@ -154,7 +157,7 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin:0 
 .heat-maps figure{margin:0}
 .heat-maps figcaption{font-weight:660;line-height:1.3;min-height:3.8em;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:8px}
 .heat-maps figcaption small{font-size:13.5px;font-weight:500;color:var(--ink2)}
-.heat-maps canvas{display:block;width:100%;aspect-ratio:.96;border:1.5px solid var(--ink);cursor:pointer}
+.heat-maps canvas{display:block;width:100%;aspect-ratio:1;border:1.5px solid var(--ink)}
 .heat-maps p{margin-top:8px;font-size:14.5px;line-height:1.35;color:var(--ink2)}
 .heat-maps p b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
 .heat-scale{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:18px;font-size:14px}
@@ -200,10 +203,6 @@ footer p+p{margin-top:10px}
   body{font-size:16px}
   .heat-maps{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
   .pick{min-height:44px}
-  #heat-land th,#heat-land td{white-space:normal;padding:6px 2px;font-size:12.5px}
-  #heat-land th{font-size:11px}
-  #heat-land{table-layout:fixed}
-  #heat-land th:first-child{width:25%}
   .machine{min-height:680px}
   .title{top:48%;width:auto;right:16px}
   .title>*+*{margin-top:12px}
@@ -359,22 +358,24 @@ footer p+p{margin-top:10px}
 <div class="wrap">
 
 <section id="heatwave">
-<h2>The heatwave of June 2021</h2>
-<p>In late June 2021, Lytton in western Canada reached 49.6 °C, the highest temperature ever measured in the country. All forecasts here are for the same hour, 30 June at 00 UTC, late afternoon in the region. Choose how many days ahead they were made, and what to show of the 50 members.</p>
-<div class="heat-bar">
-<label class="heat-day"><b id="heat-when"></b><input type="range" id="heat-day" min="1" max="10" step="1" value="4" aria-label="Forecast made this many days ahead, from ten days to one day"></label>
-<div class="row" id="heat-show" role="group" aria-label="What the ensemble maps show"></div>
+<h2>Seventeen heatwaves</h2>
+<p>These are all heatwaves of 2020 to 2022 in <a href="https://github.com/brightbandtech/ExtremeWeatherBench">ExtremeWeatherBench</a>. For each one, we count the ensemble members that see the heat coming: how many are as warm as ERA5 at the peak, or at most 1 °C colder? One to five days ahead, 59 to 89% of the Loocas members come that close, against 34 to 67% for IFS-ENS.</p>
+<div class="heat-bar"><label class="heat-day"><b id="heat-when"></b><input type="range" id="heat-day" min="1" max="10" step="1" value="7" aria-label="Forecast made this many days ahead, from ten days to one day"></label>
+<div class="legend"><span><i style="background:var(--s1)"></i>Loocas, 50 members</span><span><i style="background:var(--s2)"></i>IFS-ENS, 50 members</span></div></div>
+<div class="panels">
+<figure><figcaption>All heatwaves: members that saw the heat</figcaption><svg id="heat-share" viewBox="0 0 540 400" role="img" aria-label="Share of members that reach the peak temperature, by days ahead, mean of all heatwaves"></svg></figure>
+<figure><figcaption>Every heatwave: choose one to see its maps</figcaption><svg id="heat-events" viewBox="0 0 540 400" role="img" aria-label="Share of members at most 1 °C colder than ERA5 for every heatwave"></svg></figure>
 </div>
+<p class="muted">Temperature is the mean over land in the region of the heatwave, at its warmest hour in ERA5 (00 or 12 UTC). Names, regions and dates are those of ExtremeWeatherBench. The lead with a tolerance of 1 °C is clear up to day 6. For members as warm as ERA5 it varies more between events and is less certain. After a week, neither ensemble has a lead. IFS-ENS is better for the two heatwaves in Australia and for those in France and Texas, and both miss the warmth over East Antarctica. ERA5 is the truth here and also our starting state, which favors Loocas.</p>
+<details><summary>Show as a table</summary><div class="scroll" id="heat-summary"></div></details>
+<div class="chart"><h3 id="heat-title"></h3>
+<div class="heat-bar"><label class="heat-pick">Heatwave <select id="heat-event"></select></label><div class="row" id="heat-show" role="group" aria-label="What the ensemble maps show"></div></div>
 <div class="heat-maps" id="heat-maps"></div>
-<div class="heat-scale"><span id="heat-low"></span><i id="heat-colors"></i><span id="heat-high"></span><span class="muted">Click a dot to choose a place.</span></div>
-<div class="chart"><h3 id="heat-title"></h3><div class="row" id="heat-places" role="group" aria-label="Place"></div>
-<div class="legend"><span><i style="background:var(--s1)"></i>Loocas, 50 members</span><span><i style="background:var(--s2)"></i>IFS-ENS, 50 members</span><span><svg class="key" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1L13 7L7 13L1 7Z" fill="var(--ink)"/></svg>Loocas, deterministic</span><span class="muted">dashed: ERA5</span></div>
-<svg id="heat-chart" viewBox="0 0 900 340" role="img" aria-label="Forecast temperature at the chosen place for every starting day"></svg>
-<p class="muted">Thick bar: 90% of the members, from the 5th to the 95th percentile. Thin line: coldest to warmest member. Dot: mean. With 50 members a 99th percentile is nearly the same as the warmest member, so the warmest member is shown. A place is one grid cell of 1.5°, more than 100 km wide, which is why Lytton is far cooler here than at its weather station.</p>
+<div class="heat-scale"><span id="heat-low"></span><i id="heat-colors"></i><span id="heat-high"></span><span class="muted">2 m temperature. The dashed box is the region.</span></div>
+<div class="legend heat-legend"><span><i style="background:var(--s1)"></i>Loocas, 50 members</span><span><i style="background:var(--s2)"></i>IFS-ENS, 50 members</span><span><svg class="key" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1L13 7L7 13L1 7Z" fill="var(--ink)"/></svg>Loocas, deterministic</span><span class="muted">dashed: ERA5</span></div>
+<svg id="heat-chart" viewBox="0 0 900 340" role="img" aria-label="Forecast temperature of the region for every starting day"></svg>
+<p class="muted">Temperature of the region in all forecasts for the peak. Thick bar: 90% of the members, from the 5th to the 95th percentile. Thin line: coldest to warmest member. Dot: mean.</p>
 <details><summary>Show as a table</summary><div class="scroll" id="heat-table"></div></details></div>
-<div class="chart"><h3 id="heat-land-title"></h3><div class="scroll"><table id="heat-land"></table></div>
-<p class="muted" style="margin-top:12px">Land inside the dashed box. For a reliable ensemble, about 5% of cases should be warmer than the 95th percentile, on average over many events. This is one event, chosen because it was extreme.</p>
-<p style="margin-top:18px">Seven days ahead, ERA5 was hotter than our deterministic forecast on 64% of this land, but hotter than the warmest of our 50 members on only 3%. That is what the ensemble adds: it shows how hot it could get, not only the most likely outcome. For IFS-ENS the second number is 6%. Single places differ. The mean of IFS-ENS is closer for most starting days in Lytton, Portland and Walla Walla, ours in Calgary and Edmonton.</p></div>
 </section>
 
 <section id="results">
@@ -641,7 +642,7 @@ addEventListener("resize", place); matchMedia("(prefers-color-scheme: dark)").ad
 for (const name in playing) setPlaying(name, playing[name]);
 place(); legend(); globe.load().then(() => { dirty = true; }); requestAnimationFrame(animate);
 
-/* ---- The heatwave ---- */
+/* ---- The heatwaves ---- */
 startHeat();
 
 /* ---- The opening animation ---- */

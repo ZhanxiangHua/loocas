@@ -10,7 +10,7 @@ One folder per experiment, named after the question it answers.
 | [`engine_speed/`](engine_speed) | speed, memory and accuracy of the turbo engine on the GPU of this machine |
 | [`noise_ablation/`](noise_ablation) | which parts of the noise layer the ensemble needs |
 | [`cyclones/`](cyclones) | tracks of the Atlantic hurricanes of 2020, compared with IFS-ENS |
-| [`heatwave/`](heatwave) | how early Loocas and IFS-ENS see the heatwaves of 2020 and 2021 |
+| [`heatwave/`](heatwave) | how early Loocas and IFS-ENS see the 17 heatwaves of 2020 to 2022 |
 
 [`paper_figures/`](paper_figures) draws the figures of the paper from the results of these experiments.
 

@@ -1,35 +1,35 @@
-/* The heatwave of the project page: four maps for one starting day, and the forecasts for one place from every starting day.
+/* The heatwaves of the project page: how many members saw the heat, for all 17 events together and one by one, and maps and members for the chosen event.
    The numbers come from heat.js, written by make_heat.py. Uses $, el and tip of index.html, PALETTES and rgb of globe-view.js. */
 "use strict";
 
-const heat = {day: 7, show: "p95", place: 0};                        // days ahead, statistic of the maps, position in HEATWAVE.places
-const HEAT_SHOW = {mean: ["Mean", "mean of 50 members"], p95: ["95th percentile", "95th percentile of 50 members"], max: ["Warmest member", "warmest of 50 members, cell by cell"], chance: [`Chance of ${HEATWAVE.hot} °C`, `share of members with ${HEATWAVE.hot} °C or more`]};
-const HEAT_SCALE = {temperature: [5, 45, "heat"], chance: [0, 100, "noise"]}, HEAT_BOX = [39, 65, -136.75, -105.75];
-const HEAT_VIEW = {west: HEATWAVE.lon[0], east: HEATWAVE.lon[HEATWAVE.lon.length - 1], north: HEATWAVE.lat[0], south: HEATWAVE.lat[HEATWAVE.lat.length - 1]};
-const degrees = v => (v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + " °C", signed = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(1) + " °C";
+const heat = {day: 4, show: "mean", event: HEATWAVES.events.findIndex(e => e.name === "India")};   // days ahead, statistic of the maps, position in HEATWAVES.events
+const HEAT_SHOW = {mean: ["Mean", "mean of 50 members"], p95: ["95th percentile", "95th percentile of 50 members"], max: ["Warmest member", "warmest of 50 members, cell by cell"]};
+const HEAT_MODELS = [["Loocas", "loocas", "var(--s1)"], ["IFS-ENS", "ifs", "var(--s2)"]];
+const degrees = v => (v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + " °C", ahead = d => `${d} day${d > 1 ? "s" : ""} ahead`;
+const eventYear = e => `${e.name} ${e.peak.slice(0, 4)}`;
+const eventTime = e => new Date(e.peak + ":00Z").toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"}) + `, ${e.peak.slice(11)} UTC`;
 
 /* Position between the sorted values, as numpy.quantile does it. */
 function quantile(sorted, q) { const at = q * (sorted.length - 1), i = Math.floor(at), j = Math.min(i + 1, sorted.length - 1); return sorted[i] + (at - i) * (sorted[j] - sorted[i]); }
 
-/* Coldest, 5th percentile, mean, 95th percentile and warmest member, in °C. */
-function members(model, day) {
-  const v = HEATWAVE.places[heat.place][model][day - 1];
+/* Regional temperature: coldest, 5th percentile, mean, 95th percentile and warmest member, in °C. */
+function members(event, model, day) {
+  const v = event[model][day - 1];
   return {min: v[0] / 10, low: quantile(v, .05) / 10, mean: v.reduce((a, b) => a + b, 0) / v.length / 10, high: quantile(v, .95) / 10, max: v[v.length - 1] / 10};
 }
 
-/* The four maps: title, note under it, and values. Without members, a chance is 0 or 100%. */
-function heatMaps() {
-  const chance = heat.show === "chance", d = heat.day - 1, plain = v => chance ? v.map(t => t >= 10 * HEATWAVE.hot ? 100 : 0) : v.map(t => t / 10), many = m => chance ? HEATWAVE[m].chance[d] : HEATWAVE[m][heat.show][d].map(t => t / 10);
-  return [["ERA5", chance ? `where it reached ${HEATWAVE.hot} °C` : "what happened", plain(HEATWAVE.era5)], ["Loocas, deterministic", chance ? "yes or no, from one forecast" : "one forecast", plain(HEATWAVE.deterministic[d])],
-    ["Loocas, ensemble", HEAT_SHOW[heat.show][1], many("loocas")], ["IFS-ENS", HEAT_SHOW[heat.show][1], many("ifs")]];
+/* One map in °C. The file has one byte per grid cell, and one map after the other for the ten starting days. */
+function heatMap(event, name, day) {
+  const bytes = atob(event.maps[name]), cells = event.lat.length * event.lon.length, first = bytes.length > cells ? (day - 1) * cells : 0;
+  return Array.from({length: cells}, (_, i) => event.low + event.step * bytes.charCodeAt(first + i));
 }
 
-/* Paint one map: colours interpolated between the grid points, coasts, the box and the places. */
-function paintHeat(canvas, values) {
-  const ratio = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight, columns = HEATWAVE.lon.length, rows = HEATWAVE.lat.length, [low, high, name] = HEAT_SCALE[heat.show === "chance" ? "chance" : "temperature"];
+/* Paint one map: colours interpolated between the grid points, coasts and the box of the event. */
+function paintHeat(canvas, event, values) {
+  const ratio = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight, columns = event.lon.length, rows = event.lat.length, [low, high] = event.colours;
   if (!w) return;
   canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
-  const g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, image = g.createImageData(W, H), palette = PALETTES[name].map(rgb);
+  const g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, image = g.createImageData(W, H), palette = PALETTES.heat.map(rgb);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {          // bilinear interpolation for every pixel
     const a = x / (W - 1) * (columns - 1), b = y / (H - 1) * (rows - 1), i = Math.min(columns - 2, Math.floor(a)), j = Math.min(rows - 2, Math.floor(b)), u = a - i, v = b - j, k = j * columns + i;
     const t = (values[k] * (1 - u) + values[k + 1] * u) * (1 - v) + (values[k + columns] * (1 - u) + values[k + columns + 1] * u) * v;
@@ -38,78 +38,119 @@ function paintHeat(canvas, values) {
     image.data[at + 3] = 255;
   }
   g.putImageData(image, 0, 0); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.lineJoin = "round";
-  const X = lon => (lon - HEAT_VIEW.west) / (HEAT_VIEW.east - HEAT_VIEW.west) * w, Y = lat => (HEAT_VIEW.north - lat) / (HEAT_VIEW.north - HEAT_VIEW.south) * h;
+  const west = event.lon[0], east = event.lon[columns - 1], north = event.lat[0], south = event.lat[rows - 1], X = lon => (lon - west) / (east - west) * w, Y = lat => (north - lat) / (north - south) * h;
   g.strokeStyle = "rgba(20,28,40,.8)"; g.lineWidth = 1; g.beginPath();
   for (const line of GLOBE.coast) for (let i = 0; i < line.length; i += 2) i ? g.lineTo(X(line[i] / 100), Y(line[i + 1] / 100)) : g.moveTo(X(line[0] / 100), Y(line[1] / 100));   // what lies outside is cut off
-  g.stroke(); g.setLineDash([5, 4]); g.strokeRect(X(HEAT_BOX[2]), Y(HEAT_BOX[1]), X(HEAT_BOX[3]) - X(HEAT_BOX[2]), Y(HEAT_BOX[0]) - Y(HEAT_BOX[1])); g.setLineDash([]);
-  g.font = "600 12px Archivo, sans-serif"; g.textBaseline = "middle";
-  HEATWAVE.places.forEach((p, n) => {                                    // all places as dots, the chosen one with its name
-    const x = X(p.lon), y = Y(p.lat), chosen = n === heat.place;
-    g.beginPath(); g.arc(x, y, chosen ? 5.5 : 3.5, 0, 7); g.fillStyle = chosen ? "#14263a" : "#fff"; g.fill(); g.strokeStyle = chosen ? "#fff" : "#14263a"; g.lineWidth = chosen ? 2 : 1.5; g.stroke();
-    if (chosen) { g.textAlign = "center"; g.lineWidth = 3.5; g.strokeStyle = "#fff"; g.strokeText(p.name, x, y - 15); g.fillStyle = "#14263a"; g.fillText(p.name, x, y - 15); }
-  });
+  const [bottom, top, left, right] = event.box;
+  g.stroke(); g.setLineDash([5, 4]); g.lineWidth = 1.5; g.strokeRect(X(left), Y(top), X(right) - X(left), Y(bottom) - Y(top)); g.setLineDash([]);
 }
 
-/* The forecasts for the chosen place from every starting day. */
-function heatChart() {
-  const svg = $("heat-chart"), small = innerWidth <= 860, W = small ? svg.parentNode.clientWidth || 360 : 900, H = 340, L = small ? 42 : 52, R = 8, T = 14, B = 44, place = HEATWAVE.places[heat.place], truth = HEATWAVE.era5[place.cell] / 10;
+/* A chart whose text keeps its size on a phone: returns the svg, whether the screen is small, and the width. */
+function heatCanvas(id, wide, H) {
+  const svg = $(id), small = innerWidth <= 860, W = small ? svg.parentNode.clientWidth || 360 : wide;
   svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const all = [truth]; for (let d = 1; d <= 10; d++) for (const m of ["loocas", "ifs"]) { const s = members(m, d); all.push(s.min, s.max, HEATWAVE.deterministic[d - 1][place.cell] / 10); }
-  const low = Math.floor(Math.min(...all) / 5) * 5, high = Math.ceil(Math.max(...all) / 5) * 5, slot = (W - L - R) / 10, X = d => L + slot * (10.5 - d), Y = v => T + (H - T - B) * (high - v) / (high - low), bar = small ? 5 : 9, gap = small ? 8 : 20;
+  return [svg, small, W];
+}
+
+/* Share of members that saw the heat, as a mean over all events, from ten days to one day ahead. */
+function heatShare() {
+  const H = 400, [svg, , W] = heatCanvas("heat-share", 540, H), L = 46, R = 12, T = 14, B = 46, X = d => L + (W - L - R) * (10.5 - d) / 10, Y = v => T + (H - T - B) * (1 - v / 100), all = HEATWAVES.share;
+  el(svg, "rect", {x: X(heat.day) - (W - L - R) / 20, y: T, width: (W - L - R) / 10, height: H - T - B, fill: "var(--ink)", opacity: .07});
+  for (let v = 0; v <= 100; v += 25) { el(svg, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--line)"}); el(svg, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, v + "%"); }
+  for (const [kind, dash] of [["warm", ""], ["near", "7 4"]]) for (const [, m, color] of [...HEAT_MODELS].reverse()) {   // Loocas on top
+    const points = all[kind][m].map((v, i) => [X(i + 1), Y(v)]);
+    el(svg, "path", {d: "M" + points.map(p => p.map(q => q.toFixed(1)).join(" ")).join("L"), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-dasharray": dash, "stroke-linejoin": "round"});
+    for (const [x, y] of points) el(svg, "circle", {cx: x, cy: y, r: 4.5, fill: dash ? "var(--surface)" : color, stroke: color, "stroke-width": 2});
+  }
+  el(svg, "text", {x: X(9.9), y: Y(60), class: "strong"}, "At most 1 °C colder"); el(svg, "text", {x: X(9.9), y: Y(1.5), class: "strong"}, "As warm as ERA5");
+  for (let d = 1; d <= 10; d++) {                                     // labels, and an area to point at for every starting day
+    el(svg, "text", {x: X(d), y: H - 24, "text-anchor": "middle", class: d === heat.day ? "strong" : ""}, d);
+    const hit = el(svg, "rect", {x: X(d) - (W - L - R) / 20, y: T, width: (W - L - R) / 10, height: H - T, fill: "transparent", style: "cursor:pointer"});
+    hit.onclick = () => { heat.day = d; drawHeat(); };
+    hit.onpointermove = e => tip(e, `${ahead(d)}, mean of ${HEATWAVES.events.length} events\n` + HEAT_MODELS.map(([n, m]) => `${n}  at most 1 °C colder ${all.near[m][d - 1].toFixed(0)}%, as warm ${all.warm[m][d - 1].toFixed(0)}%`).join("\n"));
+    hit.onpointerleave = () => tip();
+  }
+  el(svg, "text", {x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle"}, "Days ahead");
+}
+
+/* One row for every event: the share of members at most 1 °C colder than ERA5, for the chosen starting day. A click chooses the event. */
+function heatEvents() {
+  const H = 400, [svg, small, W] = heatCanvas("heat-events", 540, H), L = small ? 148 : 150, R = 14, T = 14, B = 46, slot = (H - T - B) / HEATWAVES.events.length, X = v => L + (W - L - R) * v / 100, d = heat.day - 1;
+  for (let v = 0; v <= 100; v += 25) { el(svg, "line", {x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: "var(--line)"}); el(svg, "text", {x: X(v), y: H - 24, "text-anchor": "middle"}, v + "%"); }
+  HEATWAVES.events.forEach((event, i) => {
+    const y = T + slot * (i + .5), [ours, ifs] = HEAT_MODELS.map(([, m]) => event.share.near[m][d]), chosen = i === heat.event, near = ours === ifs ? 3 : 0;
+    if (chosen) el(svg, "rect", {x: 0, y: y - slot / 2, width: W, height: slot, fill: "var(--ink)", opacity: .1});
+    el(svg, "text", {x: L - 12, y: y + 4, "text-anchor": "end", class: chosen ? "strong" : ""}, eventYear(event));
+    el(svg, "line", {x1: X(ours), x2: X(ifs), y1: y, y2: y, stroke: "var(--ink2)", "stroke-width": 2, opacity: .45});
+    el(svg, "circle", {cx: X(ifs) + near, cy: y, r: 5, fill: "var(--s2)"}); el(svg, "circle", {cx: X(ours) - near, cy: y, r: 5, fill: "var(--s1)"});   // equal values side by side
+    const hit = el(svg, "rect", {x: 0, y: y - slot / 2, width: W, height: slot, fill: "transparent", style: "cursor:pointer"});
+    hit.onclick = () => { heat.event = i; drawHeat(); };
+    hit.onpointermove = e => tip(e, `${eventYear(event)}, ${ahead(heat.day)}\nLoocas  ${ours}%\nIFS-ENS  ${ifs}%`);
+    hit.onpointerleave = () => tip();
+  });
+  el(svg, "text", {x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle"}, small ? "Members at most 1 °C colder" : "Members at most 1 °C colder than ERA5");
+}
+
+/* The regional temperature of the chosen event in all members, from every starting day. */
+function heatChart() {
+  const event = HEATWAVES.events[heat.event], H = 340, [svg, small, W] = heatCanvas("heat-chart", 900, H), L = small ? 42 : 52, R = 8, T = 14, B = 44, truth = event.era5 / 10, single = d => event.deterministic[d - 1] / 10, all = [truth];
+  for (let d = 1; d <= 10; d++) for (const [, m] of HEAT_MODELS) { const s = members(event, m, d); all.push(s.min, s.max, single(d)); }
+  const lowest = Math.min(...all), highest = Math.max(...all), step = highest - lowest > 30 ? 10 : highest - lowest > 12 ? 5 : 2, low = Math.floor(lowest / step) * step, high = Math.ceil(highest / step) * step;
+  const slot = (W - L - R) / 10, X = d => L + slot * (10.5 - d), Y = v => T + (H - T - B) * (high - v) / (high - low), bar = small ? 5 : 9, gap = small ? 8 : 20, number = v => String(v).replace("-", "−");
   el(svg, "rect", {x: X(heat.day) - slot / 2, y: T, width: slot, height: H - T - B, fill: "var(--ink)", opacity: .07});
-  for (let v = low; v <= high; v += 5) { el(svg, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--line)"}); el(svg, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, v === high ? `${v} °C` : v); }
+  for (let v = low; v <= high; v += step) { el(svg, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--line)"}); el(svg, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, number(v) + (v === high ? " °C" : "")); }
   el(svg, "line", {x1: L, x2: W - R, y1: Y(truth), y2: Y(truth), stroke: "var(--ink)", "stroke-width": 1.8, "stroke-dasharray": "6 4"});
   for (let d = 10; d >= 1; d--) {                                     // one group per starting day: Loocas, deterministic, IFS-ENS
-    for (const [m, x, color] of [["loocas", X(d) - gap, "var(--s1)"], ["ifs", X(d) + gap, "var(--s2)"]]) {
-      const s = members(m, d);
+    HEAT_MODELS.forEach(([, m, color], i) => {
+      const s = members(event, m, d), x = X(d) + (i ? gap : -gap);
       el(svg, "line", {x1: x, x2: x, y1: Y(s.min), y2: Y(s.max), stroke: color, "stroke-width": 1.6});
       el(svg, "rect", {x: x - bar / 2, y: Y(s.high), width: bar, height: Math.max(2, Y(s.low) - Y(s.high)), rx: Math.min(4, bar / 2), fill: color});
       el(svg, "circle", {cx: x, cy: Y(s.mean), r: small ? 3 : 4.5, fill: "var(--surface)", stroke: color, "stroke-width": 2});
-    }
-    const y = Y(HEATWAVE.deterministic[d - 1][place.cell] / 10), r = small ? 4.5 : 6;
+    });
+    const y = Y(single(d)), r = small ? 4.5 : 6;
     el(svg, "path", {d: `M${X(d)} ${y - r}L${X(d) + r} ${y}L${X(d)} ${y + r}L${X(d) - r} ${y}Z`, fill: "var(--ink)", stroke: "var(--surface)", "stroke-width": 1.5});
     el(svg, "text", {x: X(d), y: H - 24, "text-anchor": "middle", class: d === heat.day ? "strong" : ""}, d);
     const hit = el(svg, "rect", {x: X(d) - slot / 2, y: T, width: slot, height: H - T, fill: "transparent", style: "cursor:pointer"});
     hit.onclick = () => { heat.day = d; drawHeat(); };
-    hit.onpointermove = e => tip(e, `${d} day${d > 1 ? "s" : ""} ahead, ${place.name}\nERA5  ${degrees(truth)}\nLoocas, deterministic  ${degrees(HEATWAVE.deterministic[d - 1][place.cell] / 10)}\n` + [["Loocas", "loocas"], ["IFS-ENS", "ifs"]].map(([n, m]) => { const s = members(m, d); return `${n}  mean ${degrees(s.mean)}, 95th ${degrees(s.high)}, warmest ${degrees(s.max)}`; }).join("\n"));
+    hit.onpointermove = e => tip(e, `${ahead(d)}, ${eventYear(event)}\nERA5  ${degrees(truth)}\nLoocas, deterministic  ${degrees(single(d))}\n` + HEAT_MODELS.map(([n, m]) => { const s = members(event, m, d); return `${n}  mean ${degrees(s.mean)}, 95th ${degrees(s.high)}, warmest ${degrees(s.max)}`; }).join("\n"));
     hit.onpointerleave = () => tip();
   }
   el(svg, "text", {x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle"}, "Days ahead");
   $("heat-table").innerHTML = "<table><tr><th>Days ahead, °C</th>" + Array.from({length: 10}, (_, i) => `<th>${10 - i}</th>`).join("") + "</tr>" +
-    [["Loocas, deterministic", d => HEATWAVE.deterministic[d - 1][place.cell] / 10], ...[["Loocas", "loocas"], ["IFS-ENS", "ifs"]].flatMap(([n, m]) => [["5th percentile", "low"], ["mean", "mean"], ["95th percentile", "high"], ["warmest member", "max"]].map(([t, k]) => [`${n}, ${t}`, d => members(m, d)[k]])), ["ERA5", () => truth]]
-      .map(([n, f]) => `<tr><td>${n}</td>` + Array.from({length: 10}, (_, i) => `<td>${f(10 - i).toFixed(1)}</td>`).join("") + "</tr>").join("") + "</table>";
+    [["Loocas, deterministic", single], ...HEAT_MODELS.flatMap(([n, m]) => [["5th percentile", "low"], ["mean", "mean"], ["95th percentile", "high"], ["warmest member", "max"]].map(([t, k]) => [`${n}, ${t}`, d => members(event, m, d)[k]])), ["ERA5", () => truth]]
+      .map(([n, f]) => `<tr><td>${n}</td>` + Array.from({length: 10}, (_, i) => `<td>${number(f(10 - i).toFixed(1))}</td>`).join("") + "</tr>").join("") + "</table>";
+}
+
+/* Both numbers of the summary as a table, for all events together and for each one. */
+function heatSummary() {
+  const d = heat.day - 1, row = (name, s) => `<tr><td>${name}</td>` + ["near", "warm"].map(k => HEAT_MODELS.map(([, m]) => `<td>${Math.round(s[k][m][d])}%</td>`).join("")).join("") + "</tr>";
+  $("heat-summary").innerHTML = `<table><tr><th>Members, ${ahead(heat.day)}</th><th>Loocas, at most 1 °C colder</th><th>IFS-ENS, at most 1 °C colder</th><th>Loocas, as warm</th><th>IFS-ENS, as warm</th></tr>` + row("<b>All events</b>", HEATWAVES.share) + HEATWAVES.events.map(e => row(eventYear(e), e.share)).join("") + "</table>";
 }
 
 /* Everything after a change. */
 function drawHeat() {
-  const maps = heatMaps(), place = HEATWAVE.places[heat.place], chance = heat.show === "chance", [low, high, name] = HEAT_SCALE[chance ? "chance" : "temperature"], days = `${heat.day} day${heat.day > 1 ? "s" : ""} ahead`;
-  $("heat-when").textContent = `Forecast made ${days}`; $("heat-day").value = 11 - heat.day; $("heat-day").setAttribute("aria-valuetext", days);
+  const event = HEATWAVES.events[heat.event], d = heat.day, note = HEAT_SHOW[heat.show][1], key = {mean: "mean", p95: "high", max: "max"}[heat.show];
+  $("heat-when").textContent = `Forecast made ${ahead(d)}`; $("heat-day").value = 11 - d; $("heat-day").setAttribute("aria-valuetext", ahead(d));
+  $("heat-event").value = heat.event;
   document.querySelectorAll("#heat-show button").forEach(b => b.setAttribute("aria-pressed", b.dataset.show === heat.show));
-  document.querySelectorAll("#heat-places button").forEach((b, i) => b.setAttribute("aria-pressed", i === heat.place));
-  document.querySelectorAll("#heat-maps figure").forEach((f, i) => {   // title, colours and the value at the place
-    const [title, note, values] = maps[i], v = values[place.cell]; f.querySelector("figcaption").innerHTML = `${title}<small>${note}</small>`; paintHeat(f.querySelector("canvas"), values);
-    f.querySelector("canvas").setAttribute("aria-label", `Map: ${title}, ${note}`); f.querySelector("p").innerHTML = `${place.name}<br><b>${!chance ? degrees(v) : i > 1 ? Math.round(v) + "%" : v ? "yes" : "no"}</b>`;
+  $("heat-title").textContent = `${event.name}, ${eventTime(event)}`;
+  const maps = [["ERA5", "what happened", "era5", event.era5 / 10], ["Loocas, deterministic", "one forecast", "deterministic", event.deterministic[d - 1] / 10], ["Loocas, ensemble", note, `loocas_${heat.show}`, members(event, "loocas", d)[key]], ["IFS-ENS", note, `ifs_${heat.show}`, members(event, "ifs", d)[key]]];
+  document.querySelectorAll("#heat-maps figure").forEach((f, i) => {   // title, colours and the regional temperature
+    const [name, text, map, value] = maps[i], canvas = f.querySelector("canvas"); f.querySelector("figcaption").innerHTML = `${name}<small>${text}</small>`; paintHeat(canvas, event, heatMap(event, map, d));
+    canvas.setAttribute("aria-label", `Map: ${name}, ${text}`); f.querySelector("p").innerHTML = `Region<br><b>${degrees(value)}</b>`;
   });
-  $("heat-colors").style.background = `linear-gradient(90deg,${PALETTES[name].join()})`; $("heat-low").textContent = chance ? "0%" : `${low} °C`; $("heat-high").textContent = chance ? "100%" : `${high} °C`;
-  $("heat-title").textContent = `${place.name}: forecasts from ten days to one day ahead`; heatChart();
-  const cell = v => v === undefined ? "<td>–</td>" : `<td>${v}%</td>`, d = heat.day - 1;
-  $("heat-land-title").textContent = `Did the forecast allow for this heat? The whole region, ${days}`;
-  $("heat-land").innerHTML = "<tr><th></th><th>Mean error, °C</th><th>Land hotter than forecast or mean</th><th>Land hotter than 95th percentile</th><th>Land hotter than all members</th></tr>" +
-    [["Loocas, deterministic", "deterministic"], ["Loocas, ensemble", "loocas"], ["IFS-ENS", "ifs"]].map(([n, k]) => { const x = HEATWAVE.land[k]; return `<tr><td>${n}</td><td>${signed(x.error[d]).replace(" °C", "")}</td>${cell(x.mean[d])}${cell(x.p95 && x.p95[d])}${cell(x.max && x.max[d])}</tr>`; }).join("");
+  $("heat-colors").style.background = `linear-gradient(90deg,${PALETTES.heat.join()})`; [$("heat-low").textContent, $("heat-high").textContent] = event.colours.map(v => `${v} °C`.replace("-", "−"));
+  heatShare(); heatEvents(); heatSummary(); heatChart();
 }
 
 /* Build the controls once. */
 function startHeat() {
   $("heat-maps").innerHTML = '<figure><figcaption></figcaption><canvas role="img"></canvas><p></p></figure>'.repeat(4);
   $("heat-show").innerHTML = Object.entries(HEAT_SHOW).map(([k, v]) => `<button class="pick" data-show="${k}">${v[0]}</button>`).join("");
-  $("heat-places").innerHTML = HEATWAVE.places.map((p, i) => `<button class="pick" data-place="${i}">${p.name}</button>`).join("");
+  $("heat-event").innerHTML = HEATWAVES.events.map((e, i) => `<option value="${i}">${eventYear(e)}</option>`).join("");
   $("heat-show").onclick = e => { const k = e.target.dataset.show; if (k) { heat.show = k; drawHeat(); } };
-  $("heat-places").onclick = e => { const k = e.target.dataset.place; if (k) { heat.place = +k; drawHeat(); } };
+  $("heat-event").onchange = e => { heat.event = +e.target.value; drawHeat(); };
   $("heat-day").oninput = e => { heat.day = 11 - e.target.value; drawHeat(); };
-  document.querySelectorAll("#heat-maps canvas").forEach(c => c.onclick = e => {   // the nearest place within a finger's width
-    const box = c.getBoundingClientRect(), far = HEATWAVE.places.map(p => Math.hypot((p.lon - HEAT_VIEW.west) / (HEAT_VIEW.east - HEAT_VIEW.west) * box.width - e.clientX + box.left, (HEAT_VIEW.north - p.lat) / (HEAT_VIEW.north - HEAT_VIEW.south) * box.height - e.clientY + box.top)), k = far.indexOf(Math.min(...far));
-    if (far[k] < 28) { heat.place = k; drawHeat(); }
-  });
   let width = innerWidth; addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; drawHeat(); } });
   document.fonts?.ready.then(drawHeat); drawHeat();
 }
