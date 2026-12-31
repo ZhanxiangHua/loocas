@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: If you use Loocas, please cite it.
+message: If you use Loocas, please cite the preprint.
 title: "Loocas: a skillful small looped neural network for global weather forecasting"
 type: software
 version: 0.1.0
@@ -7,4 +7,21 @@ license: Apache-2.0
 repository-code: "https://github.com/ZhanxiangHua/loocas"
 url: "https://zhanxianghua.github.io/loocas/"
 authors:
-  - name: The Loocas authors
+  - family-names: Hua
+    given-names: Zhanxiang
+  - family-names: Ma
+    given-names: Chengqian
+preferred-citation:
+  type: generic
+  title: "Loocas: a skillful small looped neural network for global weather forecasting"
+  authors:
+    - family-names: Hua
+      given-names: Zhanxiang
+    - family-names: Ma
+      given-names: Chengqian
+  year: 2026
+  month: 12
+  publisher:
+    name: arXiv
+  doi: 10.48550/arXiv.2612.49145
+  url: "https://doi.org/10.48550/arXiv.2612.49145"
