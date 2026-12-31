@@ -714,8 +714,8 @@ playFilm(filmOn); film.resize(); write("film-caption", STEPS[0].text);
 { const s = document.createElement("script"); s.src = "film-data.js"; s.onload = () => film.load(FILM, GLOBE.coast).then(() => { filmDrawn = -1; }); document.body.appendChild(s); }     // large, so it comes last
 document.fonts.ready.then(() => { filmDrawn = -1; }); requestAnimationFrame(runFilm);
 
-/* ---- The preprint: put the address here, and the buttons become links ---- */
-const PREPRINT = "";                                                 // for example "https://doi.org/..."
+/* ---- The preprint: address of the buttons ---- */
+const PREPRINT = "https://doi.org/10.48550/arXiv.2612.49145";
 document.querySelectorAll("[data-preprint]").forEach(e => { e.innerHTML = PREPRINT ? `<a class="button" href="${PREPRINT}">Read the preprint</a>` : '<span class="button soon">Preprint coming soon</span>'; });
 
 /* ---- Speed. Numbers of Figure 1 and Table "speed" of the paper: one A100 (80 GB), 50 ten-day forecasts ---- */

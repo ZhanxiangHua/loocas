@@ -6,10 +6,8 @@
 [![Code license](https://img.shields.io/badge/Code-Apache_2.0-blue.svg)](LICENSE)
 [![Weights license](https://img.shields.io/badge/Weights-CC_BY--NC--SA_4.0-lightgrey.svg)](LICENSE-WEIGHTS)
 
-<!-- arXiv: replace XXXX.XXXXX twice in the second badge below with the number of the paper -->
-
 [![Project page](https://img.shields.io/badge/Project-page-orange.svg)](https://zhanxianghua.github.io/loocas/)
-[![arXiv](https://img.shields.io/badge/arXiv-XXXX.XXXXX-b31b1b.svg)](https://doi.org/10.48550/arXiv.XXXX.XXXXX)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.49145-b31b1b.svg)](https://doi.org/10.48550/arXiv.2612.49145)
 
 ![Size, speed and skill of Loocas and other learned weather models](docs/frontier.png)
 
@@ -218,3 +216,20 @@ Training data: ERA5 (Copernicus Climate Change Service / ECMWF, CC BY 4.0) throu
 ## License
 
 Code: [Apache 2.0](LICENSE). Weights: [CC BY-NC-SA 4.0](LICENSE-WEIGHTS), for non-commercial use.
+
+## Citation
+
+If you use Loocas, please cite the [preprint](https://doi.org/10.48550/arXiv.2612.49145):
+
+```bibtex
+@misc{hua2026loocas,
+  title         = {Loocas: a skillful small looped neural network for global weather forecasting},
+  author        = {Hua, Zhanxiang and Ma, Chengqian},
+  year          = {2026},
+  eprint        = {2612.49145},
+  archivePrefix = {arXiv},
+  primaryClass  = {physics.ao-ph},
+  doi           = {10.48550/arXiv.2612.49145},
+  url           = {https://doi.org/10.48550/arXiv.2612.49145}
+}
+```
